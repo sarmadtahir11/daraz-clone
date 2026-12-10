@@ -4,21 +4,16 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
+import type { Product, User } from "@/types";
+import Button from "@/components/Button";
+import { getProducts } from "@/services/productService";
+import { getCurrentUser } from "@/services/authService";
 
-interface Product {
-  _id: string;
-  name: string;
-  price: number;
-  category: string;
-  imageUrl?: string;
-}
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: "user" | "admin";
-}
+import {
+  UI_STYLES,
+  LAYOUT_STYLES,
+  BUTTON_STYLES,
+} from "@/constants";
 
 export default function Home() {
   const [search, setSearch] = useState("");
@@ -31,6 +26,7 @@ export default function Home() {
   const [authLoading, setAuthLoading] = useState(true);
 
   const addToCart = useCartStore((state) => state.addToCart);
+  const loadCart = useCartStore((state) => state.loadCart);
   const cartItems = useCartStore((state) => state.items);
 
   const cartCount = cartItems.reduce(
@@ -42,14 +38,8 @@ export default function Home() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await fetch("/api/products");
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch products");
-        }
-
-        const data = await response.json();
-        setProducts(data.products);
+        const data = await getProducts();
+        setProducts(data);
       } catch (error) {
         console.error("Products fetch error:", error);
         setError("Could not load products.");
@@ -61,25 +51,30 @@ export default function Home() {
     fetchProducts();
   }, []);
 
-  // Logged-in user check karna
+  // Logged-in user check aur cart load karna
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const response = await fetch("/api/auth/me");
-        const data = await response.json();
+        const currentUser = await getCurrentUser();
 
-        if (response.ok && data.success) {
-          setUser(data.user);
+        if (currentUser) {
+          setUser(currentUser);
+          await loadCart();
+        } else {
+          setUser(null);
+          useCartStore.setState({ items: [] });
         }
       } catch (error) {
         console.error("User fetch error:", error);
+        setUser(null);
+        useCartStore.setState({ items: [] });
       } finally {
         setAuthLoading(false);
       }
     };
 
     fetchUser();
-  }, []);
+  }, [loadCart]);
 
   // Logout function
   const handleLogout = async () => {
@@ -92,6 +87,7 @@ export default function Home() {
 
       if (response.ok && data.success) {
         setUser(null);
+        useCartStore.setState({ items: [] });
       }
     } catch (error) {
       console.error("Logout error:", error);
@@ -112,195 +108,200 @@ export default function Home() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-100 text-gray-800">
-
+    <div className={UI_STYLES.page}>
       {/* Header */}
-      <header className="bg-orange-500 px-6 py-4 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-
-          <h1 className="text-3xl font-bold">Daraz</h1>
+      <header className={LAYOUT_STYLES.header}>
+        <div className={LAYOUT_STYLES.headerInner}>
+          <h1 className={LAYOUT_STYLES.logo}>Daraz</h1>
 
           <input
             type="text"
             placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-md bg-white px-4 py-3 text-gray-800 outline-none md:w-1/2"
+            className={LAYOUT_STYLES.search}
           />
 
-          <div className="flex items-center gap-5 font-medium">
-
-            {!authLoading && (
-              user ? (
+          <div className={LAYOUT_STYLES.navLinks}>
+            {!authLoading &&
+              (user ? (
                 <>
                   <span>Hi, {user.name}</span>
 
-                  <button
+                  <Button
                     onClick={handleLogout}
-                    className="hover:text-orange-100"
+                    className={LAYOUT_STYLES.navLink}
                   >
                     Logout
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
-                  <Link href="/login" className="hover:text-orange-100">
+                  <Link
+                    href="/login"
+                    className={LAYOUT_STYLES.navLink}
+                  >
                     Login
                   </Link>
 
-                  <Link href="/signup" className="hover:text-orange-100">
+                  <Link
+                    href="/signup"
+                    className={LAYOUT_STYLES.navLink}
+                  >
                     Sign Up
                   </Link>
                 </>
-              )
-            )}
+              ))}
 
-            <Link href="/cart" className="hover:text-orange-100">
+            <Link
+              href="/cart"
+              className={LAYOUT_STYLES.navLink}
+            >
               🛒 Cart ({cartCount})
             </Link>
-
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
-
+      <main className={LAYOUT_STYLES.main}>
         {/* Hero Section */}
-        <section className="rounded-xl bg-orange-100 px-8 py-12">
-          <h2 className="text-3xl font-bold text-orange-600">
+        <section className={LAYOUT_STYLES.hero}>
+          <h2 className={LAYOUT_STYLES.heroTitle}>
             Welcome to Daraz!
           </h2>
 
-          <p className="mt-3 text-gray-600">
+          <p className={LAYOUT_STYLES.heroText}>
             Discover amazing products at great prices.
           </p>
 
-          <button
+          <Button
             onClick={() => {
               window.location.href = "/login";
             }}
-            className="mt-6 rounded-md bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600"
+            className={`${BUTTON_STYLES.primary} ${LAYOUT_STYLES.heroButton}`}
           >
             Shop Now
-          </button>
+          </Button>
         </section>
 
         {/* Categories */}
-        <section className="mt-10">
-          <h2 className="mb-5 text-2xl font-bold">Categories</h2>
+        <section className={UI_STYLES.section}>
+          <h2 className={UI_STYLES.heading}>
+            Categories
+          </h2>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className={LAYOUT_STYLES.categoryGrid}>
             {["Electronics", "Fashion"].map((category) => (
-              <button
+              <Button
                 key={category}
                 onClick={() => setSelectedCategory(category)}
-                className={`rounded-lg p-5 text-center font-medium shadow-sm ${
+                className={
                   selectedCategory === category
-                    ? "bg-orange-500 text-white"
-                    : "bg-white text-gray-800"
-                }`}
+                    ? BUTTON_STYLES.categoryActive
+                    : BUTTON_STYLES.categoryInactive
+                }
               >
                 {category}
-              </button>
+              </Button>
             ))}
           </div>
 
-          <button
+          <Button
             onClick={() => setSelectedCategory("All")}
-            className="mt-4 text-sm font-medium text-orange-600 hover:underline"
+            className={`${BUTTON_STYLES.link} ${LAYOUT_STYLES.showAllButton}`}
           >
             Show All Products
-          </button>
+          </Button>
         </section>
 
         {/* Products */}
-        <section className="mt-10">
-          <h2 className="mb-5 text-2xl font-bold">
+        <section className={UI_STYLES.section}>
+          <h2 className={UI_STYLES.heading}>
             Featured Products
           </h2>
 
           {loading ? (
-            <p className="text-gray-600">Loading products...</p>
+            <p className={UI_STYLES.mutedText}>
+              Loading products...
+            </p>
           ) : error ? (
-            <p className="text-red-500">{error}</p>
+            <p className={UI_STYLES.errorText}>
+              {error}
+            </p>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-6">
-
+            <div className={LAYOUT_STYLES.productsGrid}>
               {filteredProducts.length > 0 ? (
                 filteredProducts.map((product) => (
                   <div
                     key={product._id}
-                    className="overflow-hidden rounded-lg bg-white shadow-sm transition hover:shadow-md"
+                    className={UI_STYLES.card}
                   >
                     <Link href={`/products/${product._id}`}>
-                      <div className="flex h-36 items-center justify-center bg-gray-100">
+                      <div className={UI_STYLES.productImage}>
                         {product.imageUrl ? (
                           <img
                             src={product.imageUrl}
                             alt={product.name}
-                            className="h-full w-full object-contain"
+                            className={UI_STYLES.productImageContent}
                           />
                         ) : (
-                          <span className="text-6xl">🛍️</span>
+                          <span className={UI_STYLES.placeholderIcon}>
+                            🛍️
+                          </span>
                         )}
                       </div>
                     </Link>
 
-                    <div className="p-3">
+                    <div className={UI_STYLES.productContent}>
                       <Link href={`/products/${product._id}`}>
-                        <h3 className="font-medium">
+                        <h3 className={UI_STYLES.productName}>
                           {product.name}
                         </h3>
 
-                        <p className="mt-2 font-bold text-orange-600">
+                        <p className={UI_STYLES.price}>
                           Rs. {product.price.toLocaleString("en-PK")}
                         </p>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className={UI_STYLES.category}>
                           {product.category}
                         </p>
                       </Link>
 
-                      
-<button
-  onClick={() => {
-    if (!user) {
-      window.location.href = "/login";
-      return;
-    }
+                      <Button
+                        onClick={() => {
+                          if (!user) {
+                            window.location.href = "/login";
+                            return;
+                          }
 
-    addToCart({
-      _id: product._id,
-      name: product.name,
-      price: product.price,
-      imageUrl: product.imageUrl,
-    });
-  }}
-  className="mt-3 w-full rounded bg-orange-500 py-2 text-sm text-white hover:bg-orange-600"
->
-  Add to Cart
-</button>
-
+                          addToCart({
+                            _id: product._id,
+                            name: product.name,
+                            price: product.price,
+                            imageUrl: product.imageUrl,
+                          });
+                        }}
+                        className={BUTTON_STYLES.addToCart}
+                      >
+                        Add to Cart
+                      </Button>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="col-span-full text-gray-600">
+                <p className={UI_STYLES.emptyText}>
                   No products found.
                 </p>
               )}
-
             </div>
           )}
         </section>
-
       </main>
 
       {/* Footer */}
-      <footer className="mt-12 bg-gray-800 px-6 py-6 text-center text-white">
+      <footer className={UI_STYLES.footer}>
         Daraz Clone
       </footer>
-
     </div>
   );
 }

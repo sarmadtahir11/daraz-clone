@@ -2,6 +2,7 @@
 import { connection } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
+import { UI_STYLES } from "@/constants";
 
 export const instant = false;
 
@@ -17,7 +18,11 @@ export default async function ProductDetails({
   const { id } = await params;
 
   if (!ObjectId.isValid(id)) {
-    return <div className="p-8">Product not found.</div>;
+    return (
+      <div className={UI_STYLES.productDetailsError}>
+        Product not found.
+      </div>
+    );
   }
 
   let product;
@@ -34,45 +39,54 @@ export default async function ProductDetails({
   } catch (error) {
     console.error("Product fetch error:", error);
 
-    return <div className="p-8">Could not load product.</div>;
+    return (
+      <div className={UI_STYLES.productDetailsError}>
+        Could not load product.
+      </div>
+    );
   }
 
   if (!product) {
-    return <div className="p-8">Product not found.</div>;
+    return (
+      <div className={UI_STYLES.productDetailsError}>
+        Product not found.
+      </div>
+    );
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 p-8">
-      <div className="mx-auto grid max-w-5xl gap-8 rounded-lg bg-white p-8 shadow md:grid-cols-2">
-
+    <main className={UI_STYLES.productDetailsPage}>
+      <div className={UI_STYLES.productDetailsContainer}>
         {/* Product Image */}
-        <div className="flex h-80 items-center justify-center overflow-hidden rounded-lg bg-blue-100">
+        <div className={UI_STYLES.productDetailsImage}>
           {product.imageUrl ? (
             <img
               src={product.imageUrl}
               alt={product.name}
-              className="h-full w-full object-contain"
+              className={UI_STYLES.productDetailsImageContent}
             />
           ) : (
-            <span className="text-8xl">🛍️</span>
+            <span className={UI_STYLES.productDetailsPlaceholder}>
+              🛍️
+            </span>
           )}
         </div>
 
         {/* Product Information */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800">
+        <div className={UI_STYLES.productDetailsInfo}>
+          <h1 className={UI_STYLES.productDetailsTitle}>
             {product.name}
           </h1>
 
-          <p className="mt-4 text-2xl font-bold text-orange-600">
+          <p className={UI_STYLES.productDetailsPrice}>
             Rs. {Number(product.price).toLocaleString("en-PK")}
           </p>
 
-          <p className="mt-2 text-sm text-gray-500">
+          <p className={UI_STYLES.productDetailsCategory}>
             Category: {product.category}
           </p>
 
-          <p className="mt-6 text-gray-600">
+          <p className={UI_STYLES.productDetailsDescription}>
             {product.description ||
               "No product description available."}
           </p>

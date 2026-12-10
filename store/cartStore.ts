@@ -1,71 +1,109 @@
 
 import { create } from "zustand";
+import type { CartStore } from "@/types";
 
-interface CartItem {
-  _id: string;
-  name: string;
-  price: number;
-  quantity: number;
-  imageUrl?: string;
-}
-
-interface CartStore {
-  items: CartItem[];
-  addToCart: (product: Omit<CartItem, "quantity">) => void;
-  removeFromCart: (id: string) => void;
-  increaseQuantity: (id: string) => void;
-  decreaseQuantity: (id: string) => void;
-  clearCart: () => void;
-}
-
-export const useCartStore = create<CartStore>((set) => ({
+export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
+  isCartLoading: false,
 
-  addToCart: (product) =>
-    set((state) => {
-      const existingItem = state.items.find(
-        (item) => item._id === product._id
-      );
+  // MongoDB se cart load karna
+  loadCart: async () => {
+    set({ isCartLoading: true });
 
-      if (existingItem) {
-        return {
-          items: state.items.map((item) =>
-            item._id === product._id
-              ? { ...item, quantity: item.quantity + 1 }
-              : item
-          ),
-        };
+    try {
+      const response = await fetch("/api/cart");
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Could not load cart");
       }
 
-      return {
-        items: [...state.items, { ...product, quantity: 1 }],
-      };
-    }),
+      set({ items: data.items });
+    } catch (error) {
+      console.error("Load cart error:", error);
+    } finally {
+      set({ isCartLoading: false });
+    }
+  },
 
-  removeFromCart: (id) =>
-    set((state) => ({
-      items: state.items.filter((item) => item._id !== id),
-    })),
+  // MongoDB mein cart save karna
+  saveCart: async (items) => {
+    try {
+      const response = await fetch("/api/cart", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ items }),
+      });
 
-  increaseQuantity: (id) =>
-    set((state) => ({
-      items: state.items.map((item) =>
-        item._id === id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
-      ),
-    })),
+      const data = await response.json();
 
-  decreaseQuantity: (id) =>
-    set((state) => ({
-      items: state.items
-        .map((item) =>
-          item._id === id
-            ? { ...item, quantity: item.quantity - 1 }
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Could not save cart");
+      }
+    } catch (error) {
+      console.error("Save cart error:", error);
+    }
+  },
+
+  // Product add karna
+  addToCart: (product) => {
+    const existingItem = get().items.find(
+      (item) => item._id === product._id
+    );
+
+    const updatedItems = existingItem
+      ? get().items.map((item) =>
+          item._id === product._id
+            ? { ...item, quantity: item.quantity + 1 }
             : item
         )
-        .filter((item) => item.quantity > 0),
-    })),
+      : [...get().items, { ...product, quantity: 1 }];
 
-  clearCart: () => set({ items: [] }),
+    set({ items: updatedItems });
+    void get().saveCart(updatedItems);
+  },
+
+  // Product remove karna
+  removeFromCart: (id) => {
+    const updatedItems = get().items.filter(
+      (item) => item._id !== id
+    );
+
+    set({ items: updatedItems });
+    void get().saveCart(updatedItems);
+  },
+
+  // Quantity increase
+  increaseQuantity: (id) => {
+    const updatedItems = get().items.map((item) =>
+      item._id === id
+        ? { ...item, quantity: item.quantity + 1 }
+        : item
+    );
+
+    set({ items: updatedItems });
+    void get().saveCart(updatedItems);
+  },
+
+  // Quantity decrease
+  decreaseQuantity: (id) => {
+    const updatedItems = get().items
+      .map((item) =>
+        item._id === id
+          ? { ...item, quantity: item.quantity - 1 }
+          : item
+      )
+      .filter((item) => item.quantity > 0);
+
+    set({ items: updatedItems });
+    void get().saveCart(updatedItems);
+  },
+
+  // Cart clear karna
+  clearCart: () => {
+    set({ items: [] });
+    void get().saveCart([]);
+  },
 }));

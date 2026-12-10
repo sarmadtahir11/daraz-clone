@@ -5,22 +5,16 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 
-interface Product {
-  _id: string;
-  name: string;
-  price: number;
-  category: string;
-  description?: string;
-  imageUrl?: string;
-}
+import type { Product, ProductFormData } from "@/types";
+import Button from "@/components/Button";
+import Input, { Textarea } from "@/components/Input";
+import { getProducts } from "@/services/productService";
 
-interface ProductFormData {
-  name: string;
-  price: number;
-  category: string;
-  description: string;
-  imageUrl?: string;
-}
+import {
+  UI_STYLES,
+  LAYOUT_STYLES,
+  BUTTON_STYLES,
+} from "@/constants";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -40,17 +34,10 @@ export default function AdminPage() {
     formState: { errors },
   } = useForm<ProductFormData>();
 
-  // Products fetch karna
   const fetchProducts = async () => {
     try {
-      const response = await fetch("/api/products");
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Could not load products");
-      }
-
-      setProducts(result.products);
+      const data = await getProducts();
+      setProducts(data);
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Could not load products"
@@ -64,7 +51,6 @@ export default function AdminPage() {
     fetchProducts();
   }, []);
 
-  // Logout function
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
@@ -90,7 +76,6 @@ export default function AdminPage() {
     }
   };
 
-  // Add / Update product
   const onSubmit = async (data: ProductFormData) => {
     try {
       setIsSubmitting(true);
@@ -134,7 +119,6 @@ export default function AdminPage() {
     }
   };
 
-  // Edit product
   const editProduct = (product: Product) => {
     setEditingId(product._id);
 
@@ -154,14 +138,12 @@ export default function AdminPage() {
     });
   };
 
-  // Cancel editing
   const cancelEdit = () => {
     setEditingId(null);
     reset();
     setMessage("");
   };
 
-  // Delete product
   const deleteProduct = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?"
@@ -200,245 +182,189 @@ export default function AdminPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 p-8">
-      <div className="mx-auto max-w-5xl">
-
-        {/* Admin Header */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <main className={UI_STYLES.adminPage}>
+      <div className={UI_STYLES.adminContainer}>
+        <div className={LAYOUT_STYLES.adminHeader}>
           <div>
-            <h1 className="mb-2 text-3xl font-bold text-gray-900">
+            <h1 className={LAYOUT_STYLES.adminTitle}>
               Admin Dashboard
             </h1>
 
-            <p className="text-gray-600">
+            <p className={LAYOUT_STYLES.adminSubtitle}>
               Manage your store products
             </p>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
-            className="rounded-lg bg-red-500 px-5 py-3 font-semibold text-white hover:bg-red-600 disabled:opacity-50"
+            className={BUTTON_STYLES.adminLogout}
           >
             {isLoggingOut ? "Logging out..." : "Logout"}
-          </button>
+          </Button>
         </div>
 
-        {/* Add / Edit Product Form */}
-        <div className="mb-10 rounded-xl bg-white p-6 shadow">
-          <h2 className="mb-6 text-xl font-semibold text-gray-900">
+        <div className={UI_STYLES.adminFormCard}>
+          <h2 className={LAYOUT_STYLES.adminSectionTitle}>
             {editingId ? "Edit Product" : "Add New Product"}
           </h2>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className={LAYOUT_STYLES.adminForm}
+          >
+            <Input
+              label="Product Name"
+              placeholder="Enter product name"
+              registration={register("name", {
+                required: "Product name is required",
+              })}
+              error={errors.name?.message}
+            />
 
-            {/* Product Name */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Product Name
-              </label>
+            <Input
+              label="Price"
+              type="number"
+              placeholder="Enter product price"
+              registration={register("price", {
+                required: "Price is required",
+                valueAsNumber: true,
+                min: {
+                  value: 1,
+                  message: "Price must be greater than 0",
+                },
+              })}
+              error={errors.price?.message}
+            />
 
-              <input
-                {...register("name", {
-                  required: "Product name is required",
-                })}
-                className="w-full rounded-lg border border-gray-300 p-3 text-gray-900"
-                placeholder="Enter product name"
-              />
+            <Input
+              label="Category"
+              placeholder="e.g. Electronics"
+              registration={register("category", {
+                required: "Category is required",
+              })}
+              error={errors.category?.message}
+            />
 
-              {errors.name && (
-                <p className="mt-1 text-sm text-red-500">
-                  {errors.name.message}
-                </p>
-              )}
-            </div>
+            <Textarea
+              label="Description"
+              placeholder="Enter product description"
+              registration={register("description", {
+                required: "Description is required",
+              })}
+              error={errors.description?.message}
+              rows={4}
+            />
 
-            {/* Price */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Price
-              </label>
+            <Input
+              label="Image URL"
+              type="url"
+              placeholder="Paste product image URL"
+              registration={register("imageUrl")}
+            />
 
-              <input
-                type="number"
-                {...register("price", {
-                  required: "Price is required",
-                  valueAsNumber: true,
-                  min: {
-                    value: 1,
-                    message: "Price must be greater than 0",
-                  },
-                })}
-                className="w-full rounded-lg border border-gray-300 p-3 text-gray-900"
-                placeholder="Enter product price"
-              />
-
-              {errors.price && (
-                <p className="mt-1 text-sm text-red-500">
-                  {errors.price.message}
-                </p>
-              )}
-            </div>
-
-            {/* Category */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Category
-              </label>
-
-              <input
-                {...register("category", {
-                  required: "Category is required",
-                })}
-                className="w-full rounded-lg border border-gray-300 p-3 text-gray-900"
-                placeholder="e.g. Electronics"
-              />
-
-              {errors.category && (
-                <p className="mt-1 text-sm text-red-500">
-                  {errors.category.message}
-                </p>
-              )}
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Description
-              </label>
-
-              <textarea
-                rows={4}
-                {...register("description", {
-                  required: "Description is required",
-                })}
-                className="w-full rounded-lg border border-gray-300 p-3 text-gray-900"
-                placeholder="Enter product description"
-              />
-
-              {errors.description && (
-                <p className="mt-1 text-sm text-red-500">
-                  {errors.description.message}
-                </p>
-              )}
-            </div>
-
-            {/* Image URL */}
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Image URL
-              </label>
-
-              <input
-                type="url"
-                {...register("imageUrl")}
-                className="w-full rounded-lg border border-gray-300 p-3 text-gray-900"
-                placeholder="Paste product image URL"
-              />
-            </div>
-
-            {/* Buttons */}
-            <div className="flex flex-wrap gap-3">
-              <button
+            <div className={LAYOUT_STYLES.adminFormActions}>
+              <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-lg bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                className={BUTTON_STYLES.adminSubmit}
               >
                 {isSubmitting
                   ? "Please wait..."
                   : editingId
                     ? "Update Product"
                     : "Add Product"}
-              </button>
+              </Button>
 
               {editingId && (
-                <button
+                <Button
                   type="button"
                   onClick={cancelEdit}
-                  className="rounded-lg bg-gray-500 px-6 py-3 font-semibold text-white hover:bg-gray-600"
+                  className={BUTTON_STYLES.adminCancel}
                 >
                   Cancel
-                </button>
+                </Button>
               )}
             </div>
           </form>
         </div>
 
-        {/* Success / Error Message */}
         {message && (
-          <p className="mb-5 rounded-lg bg-white p-4 text-sm font-medium text-gray-700">
+          <p className={UI_STYLES.adminMessage}>
             {message}
           </p>
         )}
 
-        {/* Products List */}
-        <div className="rounded-xl bg-white p-6 shadow">
-          <h2 className="mb-6 text-xl font-semibold text-gray-900">
+        <div className={UI_STYLES.adminListCard}>
+          <h2 className={LAYOUT_STYLES.adminSectionTitle}>
             Manage Products ({products.length})
           </h2>
 
           {isLoading ? (
-            <p className="text-gray-600">Loading products...</p>
+            <p className={UI_STYLES.adminLoading}>
+              Loading products...
+            </p>
           ) : products.length === 0 ? (
-            <p className="text-gray-600">No products found.</p>
+            <p className={UI_STYLES.adminEmpty}>
+              No products found.
+            </p>
           ) : (
-            <div className="space-y-4">
+            <div className={LAYOUT_STYLES.adminForm}>
               {products.map((product) => (
                 <div
                   key={product._id}
-                  className="flex flex-col justify-between gap-4 rounded-lg border border-gray-200 p-4 sm:flex-row sm:items-center"
+                  className={UI_STYLES.adminProduct}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className={UI_STYLES.adminProductInfo}>
                     {product.imageUrl && (
                       <img
                         src={product.imageUrl}
                         alt={product.name}
-                        className="h-16 w-16 rounded-lg object-contain"
+                        className={UI_STYLES.adminProductImage}
                       />
                     )}
 
                     <div>
-                      <h3 className="font-semibold text-gray-900">
+                      <h3 className={UI_STYLES.adminProductName}>
                         {product.name}
                       </h3>
 
-                      <p className="text-sm text-gray-600">
+                      <p className={UI_STYLES.adminProductCategory}>
                         {product.category}
                       </p>
 
-                      <p className="font-medium text-orange-600">
+                      <p className={UI_STYLES.adminProductPrice}>
                         Rs. {product.price.toLocaleString("en-PK")}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
-                    <button
+                  <div className={UI_STYLES.adminActions}>
+                    <Button
                       type="button"
                       onClick={() => editProduct(product)}
-                      className="rounded-lg bg-blue-500 px-5 py-2 font-medium text-white hover:bg-blue-600"
+                      className={BUTTON_STYLES.adminEdit}
                     >
                       Edit
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => deleteProduct(product._id)}
                       disabled={deletingId === product._id}
-                      className="rounded-lg bg-red-500 px-5 py-2 font-medium text-white hover:bg-red-600 disabled:opacity-50"
+                      className={BUTTON_STYLES.adminDelete}
                     >
                       {deletingId === product._id
                         ? "Deleting..."
                         : "Delete"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </div>
-
       </div>
     </main>
   );

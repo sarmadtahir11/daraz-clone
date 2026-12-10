@@ -4,7 +4,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
 import { useCartStore } from "@/store/cartStore";
+import Button from "@/components/Button";
+import { getCurrentUser } from "@/services/authService";
+
+import {
+  UI_STYLES,
+  LAYOUT_STYLES,
+  BUTTON_STYLES,
+} from "@/constants";
 
 export default function CartPage() {
   const router = useRouter();
@@ -12,6 +21,9 @@ export default function CartPage() {
   const [authLoading, setAuthLoading] = useState(true);
 
   const items = useCartStore((state) => state.items);
+  const loadCart = useCartStore((state) => state.loadCart);
+  const isCartLoading = useCartStore((state) => state.isCartLoading);
+
   const removeFromCart = useCartStore((state) => state.removeFromCart);
   const increaseQuantity = useCartStore((state) => state.increaseQuantity);
   const decreaseQuantity = useCartStore((state) => state.decreaseQuantity);
@@ -20,178 +32,172 @@ export default function CartPage() {
   useEffect(() => {
     const checkUser = async () => {
       try {
-        const response = await fetch("/api/auth/me");
-        const data = await response.json();
+        const user = await getCurrentUser();
 
-        if (!response.ok || !data.success) {
+        if (!user) {
           router.replace("/login");
           return;
         }
+
+        await loadCart();
       } catch (error) {
         console.error("Authentication error:", error);
         router.replace("/login");
-        return;
+      } finally {
+        setAuthLoading(false);
       }
-
-      setAuthLoading(false);
     };
 
     checkUser();
-  }, [router]);
+  }, [router, loadCart]);
 
   const totalPrice = items.reduce(
     (total, item) => total + item.price * item.quantity,
     0
   );
 
-  if (authLoading) {
+  const totalItems = items.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+
+  if (authLoading || isCartLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100">
-        <p className="text-gray-600">Checking login...</p>
+      <div className={UI_STYLES.loading}>
+        <p className={UI_STYLES.mutedText}>Loading your cart...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 text-gray-800">
+    <div className={UI_STYLES.page}>
+      <header className={LAYOUT_STYLES.cartHeader}>
+        <div className={LAYOUT_STYLES.cartHeaderInner}>
+          <h1 className={LAYOUT_STYLES.logo}>My Cart</h1>
 
-      {/* Header */}
-      <header className="bg-orange-500 px-6 py-5 text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <h1 className="text-3xl font-bold">My Cart</h1>
-
-          <Link href="/" className="font-medium hover:text-orange-100">
+          <Link href="/" className={LAYOUT_STYLES.navLink}>
             Continue Shopping
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
-
+      <main className={LAYOUT_STYLES.cartMain}>
         {items.length === 0 ? (
-          <div className="rounded-lg bg-white p-10 text-center shadow-sm">
-            <h2 className="text-2xl font-bold">Your cart is empty</h2>
+          <div className={UI_STYLES.cartEmpty}>
+            <h2 className={UI_STYLES.heading}>Your cart is empty</h2>
 
-            <p className="mt-3 text-gray-500">
+            <p className={UI_STYLES.mutedText}>
               Add some products to your cart first.
             </p>
 
-            <Link
-              href="/"
-              className="mt-6 inline-block rounded-md bg-orange-500 px-6 py-3 text-white hover:bg-orange-600"
-            >
+            <Link href="/" className={BUTTON_STYLES.shopNow}>
               Shop Now
             </Link>
           </div>
         ) : (
-          <div className="grid gap-8 md:grid-cols-3">
-
-            {/* Cart Products */}
-            <div className="space-y-4 md:col-span-2">
-
+          <div className={LAYOUT_STYLES.cartGrid}>
+            <div className={LAYOUT_STYLES.cartProducts}>
               {items.map((item) => (
-                <div
-                  key={item._id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-5 shadow-sm"
-                >
-                  <div className="flex items-center gap-4">
-
-                    {/* Product Image */}
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-blue-100">
+                <div key={item._id} className={UI_STYLES.cartItem}>
+                  <div className={LAYOUT_STYLES.cartProductInfo}>
+                    <div className={UI_STYLES.cartProductImage}>
                       {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
                           alt={item.name}
-                          className="h-full w-full object-contain"
+                          className={UI_STYLES.cartProductImageContent}
                         />
                       ) : (
-                        <span className="text-4xl">🛍️</span>
+                        <span className={UI_STYLES.placeholderIcon}>
+                          🛍️
+                        </span>
                       )}
                     </div>
 
                     <div>
-                      <h2 className="font-semibold">{item.name}</h2>
+                      <h2 className={UI_STYLES.cartProductName}>
+                        {item.name}
+                      </h2>
 
-                      <p className="mt-1 font-bold text-orange-600">
+                      <p className={UI_STYLES.price}>
                         Rs. {item.price.toLocaleString("en-PK")}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <button
+                  <div className={UI_STYLES.cartQuantityControls}>
+                    <Button
                       onClick={() => decreaseQuantity(item._id)}
-                      className="rounded bg-gray-200 px-3 py-1 hover:bg-gray-300"
+                      className={LAYOUT_STYLES.cartQuantityButton}
                     >
                       -
-                    </button>
+                    </Button>
 
-                    <span className="font-semibold">
+                    <span className={UI_STYLES.cartQuantity}>
                       {item.quantity}
                     </span>
 
-                    <button
+                    <Button
                       onClick={() => increaseQuantity(item._id)}
-                      className="rounded bg-gray-200 px-3 py-1 hover:bg-gray-300"
+                      className={LAYOUT_STYLES.cartQuantityButton}
                     >
                       +
-                    </button>
+                    </Button>
                   </div>
 
-                  <div className="text-right">
-                    <p className="font-bold">
-                      Rs. {(item.price * item.quantity).toLocaleString("en-PK")}
+                  <div className={UI_STYLES.cartItemDetails}>
+                    <p className={UI_STYLES.cartItemPrice}>
+                      Rs.{" "}
+                      {(item.price * item.quantity).toLocaleString("en-PK")}
                     </p>
 
-                    <button
+                    <Button
                       onClick={() => removeFromCart(item._id)}
-                      className="mt-2 text-sm text-red-500 hover:text-red-700"
+                      className={UI_STYLES.removeButton}
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
 
-              <button
+              <Button
                 onClick={clearCart}
-                className="text-sm font-medium text-red-500 hover:text-red-700"
+                className={UI_STYLES.clearCartButton}
               >
                 Clear Cart
-              </button>
-
+              </Button>
             </div>
 
-            {/* Order Summary */}
-            <div className="h-fit rounded-lg bg-white p-6 shadow-sm">
-              <h2 className="text-xl font-bold">Order Summary</h2>
+            <div className={UI_STYLES.cartSummary}>
+              <h2 className={LAYOUT_STYLES.cartSummaryTitle}>
+                Order Summary
+              </h2>
 
-              <div className="mt-5 flex justify-between">
+              <div className={UI_STYLES.cartSummaryRow}>
                 <span>Total Items</span>
-                <span>
-                  {items.reduce((total, item) => total + item.quantity, 0)}
-                </span>
+                <span>{totalItems}</span>
               </div>
 
-              <div className="mt-4 flex justify-between border-t pt-4">
-                <span className="font-semibold">Total Price</span>
+              <div className={UI_STYLES.cartSummaryTotal}>
+                <span className={UI_STYLES.cartTotalLabel}>
+                  Total Price
+                </span>
 
-                <span className="font-bold text-orange-600">
+                <span className={UI_STYLES.cartTotalPrice}>
                   Rs. {totalPrice.toLocaleString("en-PK")}
                 </span>
               </div>
 
-              <button
-  onClick={() => router.push("/checkout")}
-  className="mt-6 w-full rounded-md bg-orange-500 py-3 font-semibold text-white hover:bg-orange-600"
->
-  Proceed to Checkout
-</button>
+              <Button
+                onClick={() => router.push("/checkout")}
+                className={BUTTON_STYLES.checkout}
+              >
+                Proceed to Checkout
+              </Button>
             </div>
-
           </div>
         )}
-
       </main>
     </div>
   );

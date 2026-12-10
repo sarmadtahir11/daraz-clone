@@ -6,18 +6,21 @@ import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
-
-interface CheckoutFormData {
-  fullName: string;
-  phone: string;
-  address: string;
-  city: string;
-}
+import type { CheckoutFormData } from "@/types";
+import Button from "@/components/Button";
+import Input, { Textarea } from "@/components/Input";
+import { getCurrentUser } from "@/services/authService";
+import {
+  UI_STYLES,
+  BUTTON_STYLES,
+} from "@/constants";
 
 export default function CheckoutPage() {
   const router = useRouter();
 
   const items = useCartStore((state) => state.items);
+  const loadCart = useCartStore((state) => state.loadCart);
+  const isCartLoading = useCartStore((state) => state.isCartLoading);
   const clearCart = useCartStore((state) => state.clearCart);
 
   const [authLoading, setAuthLoading] = useState(true);
@@ -33,23 +36,24 @@ export default function CheckoutPage() {
   useEffect(() => {
     async function checkAuth() {
       try {
-        const response = await fetch("/api/auth/me");
-        const data = await response.json();
+        const user = await getCurrentUser();
 
-        if (!response.ok || !data.success) {
-          router.push("/login");
+        if (!user) {
+          router.replace("/login");
           return;
         }
-      } catch {
-        router.push("/login");
-        return;
-      }
 
-      setAuthLoading(false);
+        await loadCart();
+      } catch (error) {
+        console.error("Authentication error:", error);
+        router.replace("/login");
+      } finally {
+        setAuthLoading(false);
+      }
     }
 
     checkAuth();
-  }, [router]);
+  }, [router, loadCart]);
 
   const totalPrice = items.reduce(
     (total, item) => total + item.price * item.quantity,
@@ -90,38 +94,35 @@ export default function CheckoutPage() {
     }
   };
 
-  if (authLoading) {
+  if (authLoading || isCartLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100 text-gray-800">
-        Checking login...
+      <div className={UI_STYLES.loading}>
+        Loading checkout...
       </div>
     );
   }
 
   if (orderId) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
-        <div className="w-full max-w-lg rounded-lg bg-white p-8 text-center shadow">
-          <h1 className="text-2xl font-bold text-green-600">
+      <div className={UI_STYLES.checkoutSuccessWrapper}>
+        <div className={UI_STYLES.checkoutSuccessCard}>
+          <h1 className={UI_STYLES.checkoutSuccessTitle}>
             Order Placed Successfully!
           </h1>
 
-          <p className="mt-4 text-gray-700">
+          <p className={UI_STYLES.checkoutSuccessText}>
             Thank you for shopping with us.
           </p>
 
-          <p className="mt-3 break-all text-sm text-gray-600">
+          <p className={UI_STYLES.checkoutOrderId}>
             Order ID: {orderId}
           </p>
 
-          <p className="mt-3 font-medium text-gray-800">
+          <p className={UI_STYLES.checkoutSuccessPayment}>
             Payment Method: Cash on Delivery
           </p>
 
-          <Link
-            href="/"
-            className="mt-6 inline-block rounded bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600"
-          >
+          <Link href="/" className={BUTTON_STYLES.shopNow}>
             Continue Shopping
           </Link>
         </div>
@@ -131,10 +132,12 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-100 p-10 text-center text-gray-800">
-        <h1 className="text-2xl font-bold">Your cart is empty</h1>
+      <div className={UI_STYLES.checkoutEmpty}>
+        <h1 className={UI_STYLES.checkoutEmptyTitle}>
+          Your cart is empty
+        </h1>
 
-        <Link href="/" className="mt-4 inline-block text-orange-600">
+        <Link href="/" className={UI_STYLES.checkoutEmptyLink}>
           Continue Shopping
         </Link>
       </div>
@@ -142,160 +145,126 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 px-4 py-10 text-gray-800">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="mb-8 text-3xl font-bold text-gray-900">
+    <div className={UI_STYLES.checkoutPage}>
+      <div className={UI_STYLES.checkoutContainer}>
+        <h1 className={UI_STYLES.checkoutTitle}>
           Checkout
         </h1>
 
-        <div className="grid gap-8 md:grid-cols-2">
-          {/* Delivery Information */}
+        <div className={UI_STYLES.checkoutGrid}>
           <form
             onSubmit={handleSubmit(onSubmit)}
-            className="rounded-lg bg-white p-6 shadow"
+            className={UI_STYLES.checkoutForm}
           >
-            <h2 className="mb-6 text-xl font-semibold text-gray-900">
+            <h2 className={UI_STYLES.checkoutSectionTitle}>
               Delivery Information
             </h2>
 
-            <div className="mb-4">
-              <label className="mb-2 block font-medium text-gray-700">
-                Full Name
-              </label>
-
-              <input
-                {...register("fullName", {
+            <div className={UI_STYLES.checkoutField}>
+              <Input
+                label="Full Name"
+                placeholder="Enter your full name"
+                registration={register("fullName", {
                   required: "Full name is required",
                 })}
-                className="w-full rounded border border-gray-300 p-3 text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none"
-                placeholder="Enter your full name"
+                error={errors.fullName?.message}
               />
-
-              {errors.fullName && (
-                <p className="text-sm text-red-500">
-                  {errors.fullName.message}
-                </p>
-              )}
             </div>
 
-            <div className="mb-4">
-              <label className="mb-2 block font-medium text-gray-700">
-                Phone Number
-              </label>
-
-              <input
-                {...register("phone", {
+            <div className={UI_STYLES.checkoutField}>
+              <Input
+                label="Phone Number"
+                type="tel"
+                placeholder="03XXXXXXXXX"
+                registration={register("phone", {
                   required: "Phone number is required",
                   pattern: {
                     value: /^03\d{9}$/,
                     message: "Enter a valid number, e.g. 03XXXXXXXXX",
                   },
                 })}
-                className="w-full rounded border border-gray-300 p-3 text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none"
-                placeholder="03XXXXXXXXX"
+                error={errors.phone?.message}
               />
-
-              {errors.phone && (
-                <p className="text-sm text-red-500">
-                  {errors.phone.message}
-                </p>
-              )}
             </div>
 
-            <div className="mb-4">
-              <label className="mb-2 block font-medium text-gray-700">
-                Complete Address
-              </label>
-
-              <textarea
-                {...register("address", {
+            <div className={UI_STYLES.checkoutField}>
+              <Textarea
+                label="Complete Address"
+                placeholder="Enter your complete address"
+                registration={register("address", {
                   required: "Address is required",
                 })}
-                className="w-full rounded border border-gray-300 p-3 text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none"
+                error={errors.address?.message}
                 rows={3}
-                placeholder="Enter your complete address"
+                className={UI_STYLES.checkoutTextarea}
+                labelClassName={UI_STYLES.checkoutTextareaLabel}
+                errorClassName={UI_STYLES.checkoutError}
               />
-
-              {errors.address && (
-                <p className="text-sm text-red-500">
-                  {errors.address.message}
-                </p>
-              )}
             </div>
 
-            <div className="mb-6">
-              <label className="mb-2 block font-medium text-gray-700">
-                City
-              </label>
-
-              <input
-                {...register("city", {
+            <div className={UI_STYLES.checkoutLastField}>
+              <Input
+                label="City"
+                placeholder="Enter your city"
+                registration={register("city", {
                   required: "City is required",
                 })}
-                className="w-full rounded border border-gray-300 p-3 text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none"
-                placeholder="Enter your city"
+                error={errors.city?.message}
               />
-
-              {errors.city && (
-                <p className="text-sm text-red-500">
-                  {errors.city.message}
-                </p>
-              )}
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded bg-orange-500 py-3 font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-gray-400"
+              className={BUTTON_STYLES.checkout}
             >
               {isSubmitting ? "Placing Order..." : "Place Order"}
-            </button>
+            </Button>
 
             {message && (
-              <p className="mt-4 text-center text-red-600">
+              <p className={UI_STYLES.checkoutMessage}>
                 {message}
               </p>
             )}
           </form>
 
-          {/* Order Summary */}
-          <div className="h-fit rounded-lg bg-white p-6 shadow">
-            <h2 className="mb-6 text-xl font-semibold text-gray-900">
+          <div className={UI_STYLES.cartSummary}>
+            <h2 className={UI_STYLES.checkoutSectionTitle}>
               Order Summary
             </h2>
 
             {items.map((item) => (
               <div
                 key={item._id}
-                className="mb-4 flex justify-between gap-3 border-b border-gray-200 pb-3"
+                className={UI_STYLES.checkoutSummaryItem}
               >
                 <div>
-                  <p className="font-medium text-gray-900">
+                  <p className={UI_STYLES.checkoutItemName}>
                     {item.name}
                   </p>
 
-                  <p className="text-sm text-gray-600">
+                  <p className={UI_STYLES.checkoutItemQuantity}>
                     Quantity: {item.quantity}
                   </p>
                 </div>
 
-                <p className="font-semibold text-gray-900">
+                <p className={UI_STYLES.checkoutItemPrice}>
                   Rs. {(item.price * item.quantity).toLocaleString("en-PK")}
                 </p>
               </div>
             ))}
 
-            <div className="flex justify-between border-t border-gray-200 pt-4">
-              <span className="font-semibold text-gray-800">
+            <div className={UI_STYLES.cartSummaryTotal}>
+              <span className={UI_STYLES.cartTotalLabel}>
                 Total Price
               </span>
 
-              <span className="font-bold text-orange-600">
+              <span className={UI_STYLES.cartTotalPrice}>
                 Rs. {totalPrice.toLocaleString("en-PK")}
               </span>
             </div>
 
-            <p className="mt-4 text-sm text-gray-600">
+            <p className={UI_STYLES.checkoutPayment}>
               Payment Method: Cash on Delivery
             </p>
           </div>

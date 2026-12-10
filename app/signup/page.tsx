@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -6,11 +5,15 @@ import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-interface SignupFormData {
-  name: string;
-  email: string;
-  password: string;
-}
+import type { SignupFormData } from "@/types";
+import Button from "@/components/Button";
+import Input from "@/components/Input";
+
+import {
+  UI_STYLES,
+  BUTTON_STYLES,
+  FORM_STYLES,
+} from "@/constants";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -56,115 +59,85 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
-
-        <h1 className="text-3xl font-bold text-center mb-2 text-gray-900">
+    <main className={`${UI_STYLES.page} ${FORM_STYLES.wrapper}`}>
+      <div className={FORM_STYLES.card}>
+        <h1 className={FORM_STYLES.title}>
           Create Account
         </h1>
 
-        <p className="text-gray-600 text-center mb-6">
+        <p className={FORM_STYLES.subtitle}>
           Sign up to continue shopping
         </p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className={FORM_STYLES.form}
+        >
+          <Input
+            label="Name"
+            placeholder="Enter your name"
+            registration={register("name", {
+              required: "Name is required",
+              minLength: {
+                value: 2,
+                message: "Name must be at least 2 characters",
+              },
+            })}
+            error={errors.name?.message}
+          />
 
-          <div>
-            <label className="block mb-1 font-medium text-gray-800">
-              Name
-            </label>
+          <Input
+            label="Email"
+            type="email"
+            placeholder="Enter your email"
+            registration={register("email", {
+              required: "Email is required",
+              pattern: {
+                value: /^\S+@\S+\.\S+$/,
+                message: "Enter a valid email",
+              },
+            })}
+            error={errors.email?.message}
+          />
 
-            <input
-              {...register("name", {
-                required: "Name is required",
-                minLength: {
-                  value: 2,
-                  message: "Name must be at least 2 characters",
-                },
-              })}
-              className="w-full border border-gray-300 rounded-lg p-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="Enter your name"
-            />
-
-            {errors.name && (
-              <p className="text-red-600 text-sm mt-1">
-                {errors.name.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block mb-1 font-medium text-gray-800">
-              Email
-            </label>
-
-            <input
-              type="email"
-              {...register("email", {
-                required: "Email is required",
-                pattern: {
-                  value: /^\S+@\S+\.\S+$/,
-                  message: "Enter a valid email",
-                },
-              })}
-              className="w-full border border-gray-300 rounded-lg p-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="Enter your email"
-            />
-
-            {errors.email && (
-              <p className="text-red-600 text-sm mt-1">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block mb-1 font-medium text-gray-800">
-              Password
-            </label>
-
-            <input
-              type="password"
-              {...register("password", {
-                required: "Password is required",
-                minLength: {
-                  value: 8,
-                  message: "Password must be at least 8 characters",
-                },
-              })}
-              className="w-full border border-gray-300 rounded-lg p-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="Create a password"
-            />
-
-            {errors.password && (
-              <p className="text-red-600 text-sm mt-1">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
+          <Input
+            label="Password"
+            type="password"
+            placeholder="Create a password"
+            registration={register("password", {
+              required: "Password is required",
+              minLength: {
+                value: 8,
+                message: "Password must be at least 8 characters",
+              },
+            })}
+            error={errors.password?.message}
+          />
 
           {message && (
-            <p className="text-sm text-center text-blue-700">
+            <p className={FORM_STYLES.message}>
               {message}
             </p>
           )}
 
-          <button
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-orange-500 text-white p-3 rounded-lg font-semibold hover:bg-orange-600 disabled:opacity-50"
+            className={`${BUTTON_STYLES.primary} ${FORM_STYLES.submitButton}`}
           >
             {isSubmitting ? "Creating Account..." : "Sign Up"}
-          </button>
+          </Button>
         </form>
 
-        <p className="text-center text-sm text-gray-700 mt-6">
+        <p className={FORM_STYLES.footer}>
           Already have an account?{" "}
-          <Link href="/login" className="text-orange-600 font-semibold">
+          <Link
+            href="/login"
+            className={FORM_STYLES.link}
+          >
             Login
           </Link>
         </p>
-
       </div>
     </main>
   );

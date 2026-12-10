@@ -1,19 +1,8 @@
-
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth";
-
-interface OrderRequest {
-  fullName: string;
-  phone: string;
-  address: string;
-  city: string;
-  items: {
-    _id: string;
-    quantity: number;
-  }[];
-}
+import { OrderRequest } from "@/types";
 
 export async function POST(request: Request) {
   try {

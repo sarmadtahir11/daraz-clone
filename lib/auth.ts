@@ -1,27 +1,14 @@
-
 import bcrypt from "bcryptjs";
 import * as jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
-
-export interface AuthPayload {
-  userId: string;
-  email: string;
-  role: "user" | "admin";
-}
-
-interface TokenPayload extends AuthPayload {
-  tokenType: "access" | "refresh";
-}
-
-export interface AuthenticatedUser {
-  id: string;
-  name: string;
-  email: string;
-  role: "user" | "admin";
-}
+import type {
+  AuthPayload,
+  TokenPayload,
+  AuthenticatedUser,
+} from "@/types";
 
 function getAccessTokenSecret(): string {
   const secret = process.env.ACCESS_TOKEN_SECRET;
