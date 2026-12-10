@@ -2,9 +2,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
-import type { Product, User } from "@/types";
+import type { User } from "@/types";
 import Button from "@/components/Button";
 import { getProducts } from "@/services/productService";
 import { getCurrentUser } from "@/services/authService";
@@ -18,12 +19,18 @@ import {
 export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+
+  const {
+    data: products = [],
+    isLoading: loading,
+    error,
+  } = useQuery({
+    queryKey: ["products"],
+    queryFn: getProducts,
+  });
 
   const addToCart = useCartStore((state) => state.addToCart);
   const loadCart = useCartStore((state) => state.loadCart);
@@ -33,23 +40,6 @@ export default function Home() {
     (total, item) => total + item.quantity,
     0
   );
-
-  // Products fetch karna
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const data = await getProducts();
-        setProducts(data);
-      } catch (error) {
-        console.error("Products fetch error:", error);
-        setError("Could not load products.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, []);
 
   // Logged-in user check aur cart load karna
   useEffect(() => {
@@ -226,7 +216,7 @@ export default function Home() {
             </p>
           ) : error ? (
             <p className={UI_STYLES.errorText}>
-              {error}
+              Could not load products.
             </p>
           ) : (
             <div className={LAYOUT_STYLES.productsGrid}>
@@ -298,7 +288,6 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Footer */}
       <footer className={UI_STYLES.footer}>
         Daraz Clone
       </footer>

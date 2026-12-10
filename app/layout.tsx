@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ROOT_STYLES } from "@/constants";
+import Providers from "./providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Daraz Clone",
-  description: "A simple Daraz clone built with Next.js",
+  description: "A simple Daraz clone",
 };
 
 export default function RootLayout({
@@ -28,7 +29,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${ROOT_STYLES.html}`}
     >
       <body className={ROOT_STYLES.body}>
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

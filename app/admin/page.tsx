@@ -1,9 +1,14 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import type { Product, ProductFormData } from "@/types";
 import Button from "@/components/Button";
@@ -18,12 +23,9 @@ import {
 
 export default function AdminPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
-  const [products, setProducts] = useState<Product[]>([]);
   const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -34,22 +36,104 @@ export default function AdminPage() {
     formState: { errors },
   } = useForm<ProductFormData>();
 
-  const fetchProducts = async () => {
-    try {
-      const data = await getProducts();
-      setProducts(data);
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load products"
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Products fetch karna
+  const {
+    data: products = [],
+    isLoading,
+    error: productsError,
+  } = useQuery({
+    queryKey: ["products"],
+    queryFn: getProducts,
+  });
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
+  // Add aur Update product
+  const productMutation = useMutation({
+    mutationFn: async (data: ProductFormData) => {
+      const isEditing = editingId !== null;
+
+      const response = await fetch(
+        isEditing ? `/api/products/${editingId}` : "/api/products",
+        {
+          method: isEditing ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(data),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Operation failed");
+      }
+
+      return { isEditing };
+    },
+
+    onSuccess: async ({ isEditing }) => {
+      setMessage(
+        isEditing
+          ? "Product updated successfully!"
+          : "Product added successfully!"
+      );
+
+      reset();
+      setEditingId(null);
+
+      await queryClient.invalidateQueries({
+        queryKey: ["products"],
+      });
+    },
+
+    onError: (error) => {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong"
+      );
+    },
+  });
+
+  // Delete product
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/products/${id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Product could not be deleted"
+        );
+      }
+
+      return id;
+    },
+
+    onSuccess: async (id) => {
+      if (editingId === id) {
+        setEditingId(null);
+        reset();
+      }
+
+      setMessage("Product deleted successfully!");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["products"],
+      });
+    },
+
+    onError: (error) => {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong"
+      );
+    },
+  });
 
   const handleLogout = async () => {
     try {
@@ -76,47 +160,9 @@ export default function AdminPage() {
     }
   };
 
-  const onSubmit = async (data: ProductFormData) => {
-    try {
-      setIsSubmitting(true);
-      setMessage("");
-
-      const isEditing = editingId !== null;
-
-      const response = await fetch(
-        isEditing ? `/api/products/${editingId}` : "/api/products",
-        {
-          method: isEditing ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Operation failed");
-      }
-
-      setMessage(
-        isEditing
-          ? "Product updated successfully!"
-          : "Product added successfully!"
-      );
-
-      reset();
-      setEditingId(null);
-
-      await fetchProducts();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Something went wrong"
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const onSubmit = (data: ProductFormData) => {
+    setMessage("");
+    productMutation.mutate(data);
   };
 
   const editProduct = (product: Product) => {
@@ -144,41 +190,15 @@ export default function AdminPage() {
     setMessage("");
   };
 
-  const deleteProduct = async (id: string) => {
+  const deleteProduct = (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?"
     );
 
     if (!confirmed) return;
 
-    try {
-      setDeletingId(id);
-      setMessage("");
-
-      const response = await fetch(`/api/products/${id}`, {
-        method: "DELETE",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Product could not be deleted");
-      }
-
-      if (editingId === id) {
-        cancelEdit();
-      }
-
-      setMessage("Product deleted successfully!");
-
-      await fetchProducts();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Something went wrong"
-      );
-    } finally {
-      setDeletingId(null);
-    }
+    setMessage("");
+    deleteMutation.mutate(id);
   };
 
   return (
@@ -267,10 +287,10 @@ export default function AdminPage() {
             <div className={LAYOUT_STYLES.adminFormActions}>
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={productMutation.isPending}
                 className={BUTTON_STYLES.adminSubmit}
               >
-                {isSubmitting
+                {productMutation.isPending
                   ? "Please wait..."
                   : editingId
                     ? "Update Product"
@@ -304,6 +324,10 @@ export default function AdminPage() {
           {isLoading ? (
             <p className={UI_STYLES.adminLoading}>
               Loading products...
+            </p>
+          ) : productsError ? (
+            <p className={UI_STYLES.adminEmpty}>
+              Could not load products.
             </p>
           ) : products.length === 0 ? (
             <p className={UI_STYLES.adminEmpty}>
@@ -352,10 +376,10 @@ export default function AdminPage() {
                     <Button
                       type="button"
                       onClick={() => deleteProduct(product._id)}
-                      disabled={deletingId === product._id}
+                      disabled={deleteMutation.isPending}
                       className={BUTTON_STYLES.adminDelete}
                     >
-                      {deletingId === product._id
+                      {deleteMutation.isPending
                         ? "Deleting..."
                         : "Delete"}
                     </Button>
