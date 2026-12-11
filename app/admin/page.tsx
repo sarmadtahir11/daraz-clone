@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -9,12 +8,16 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-
 import type { Product, ProductFormData } from "@/types";
 import Button from "@/components/Button";
 import Input, { Textarea } from "@/components/Input";
-import { getProducts } from "@/services/productService";
-
+import {
+  getProducts,
+  addProduct,
+  updateProduct,
+  deleteProduct,
+} from "@/services/productService";
+import { logoutUser } from "@/services/authService";
 import {
   UI_STYLES,
   LAYOUT_STYLES,
@@ -51,21 +54,10 @@ export default function AdminPage() {
     mutationFn: async (data: ProductFormData) => {
       const isEditing = editingId !== null;
 
-      const response = await fetch(
-        isEditing ? `/api/products/${editingId}` : "/api/products",
-        {
-          method: isEditing ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Operation failed");
+      if (editingId) {
+        await updateProduct(editingId, data);
+      } else {
+        await addProduct(data);
       }
 
       return { isEditing };
@@ -98,18 +90,7 @@ export default function AdminPage() {
   // Delete product
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const response = await fetch(`/api/products/${id}`, {
-        method: "DELETE",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Product could not be deleted"
-        );
-      }
-
+      await deleteProduct(id);
       return id;
     },
 
@@ -135,27 +116,22 @@ export default function AdminPage() {
     },
   });
 
+  // Admin logout
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
 
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Logout failed");
-      }
+      await logoutUser();
 
       router.replace("/login");
       router.refresh();
     } catch (error) {
       console.error("Logout error:", error);
+
       setMessage(
         error instanceof Error ? error.message : "Logout failed"
       );
+
       setIsLoggingOut(false);
     }
   };
@@ -165,6 +141,7 @@ export default function AdminPage() {
     productMutation.mutate(data);
   };
 
+  // Product edit karna
   const editProduct = (product: Product) => {
     setEditingId(product._id);
 
@@ -184,13 +161,15 @@ export default function AdminPage() {
     });
   };
 
+  // Editing cancel karna
   const cancelEdit = () => {
     setEditingId(null);
     reset();
     setMessage("");
   };
 
-  const deleteProduct = (id: string) => {
+  // Product delete karna
+  const handleDeleteProduct = (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?"
     );
@@ -375,7 +354,7 @@ export default function AdminPage() {
 
                     <Button
                       type="button"
-                      onClick={() => deleteProduct(product._id)}
+                      onClick={() => handleDeleteProduct(product._id)}
                       disabled={deleteMutation.isPending}
                       className={BUTTON_STYLES.adminDelete}
                     >

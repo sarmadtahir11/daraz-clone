@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-
+import { useMutation } from "@tanstack/react-query";
 import type { SignupFormData } from "@/types";
+import { signupUser } from "@/services/authService";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
-
 import {
   UI_STYLES,
   BUTTON_STYLES,
@@ -18,7 +18,6 @@ import {
 export default function SignupPage() {
   const router = useRouter();
   const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
@@ -26,36 +25,31 @@ export default function SignupPage() {
     formState: { errors },
   } = useForm<SignupFormData>();
 
-  const onSubmit = async (formData: SignupFormData) => {
-    setMessage("");
-    setIsSubmitting(true);
+  // Signup request
+  const signupMutation = useMutation({
+    mutationFn: signupUser,
 
-    try {
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setMessage(data.message || "Signup failed");
-        return;
-      }
-
+    onSuccess: () => {
       setMessage("Account created successfully!");
 
       setTimeout(() => {
         router.push("/login");
       }, 1000);
-    } catch {
-      setMessage("Something went wrong. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    },
+
+    onError: (error) => {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    },
+  });
+
+  // Signup form submit karna
+  const onSubmit = (formData: SignupFormData) => {
+    setMessage("");
+    signupMutation.mutate(formData);
   };
 
   return (
@@ -122,15 +116,18 @@ export default function SignupPage() {
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={signupMutation.isPending}
             className={`${BUTTON_STYLES.primary} ${FORM_STYLES.submitButton}`}
           >
-            {isSubmitting ? "Creating Account..." : "Sign Up"}
+            {signupMutation.isPending
+              ? "Creating Account..."
+              : "Sign Up"}
           </Button>
         </form>
 
         <p className={FORM_STYLES.footer}>
           Already have an account?{" "}
+
           <Link
             href="/login"
             className={FORM_STYLES.link}

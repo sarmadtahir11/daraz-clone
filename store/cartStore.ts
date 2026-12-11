@@ -2,6 +2,8 @@
 import { create } from "zustand";
 import type { CartStore } from "@/types";
 
+const MAX_CART_QUANTITY = 99;
+
 export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
   isCartLoading: false,
@@ -16,6 +18,10 @@ export const useCartStore = create<CartStore>((set, get) => ({
 
       if (!response.ok || !data.success) {
         throw new Error(data.message || "Could not load cart");
+      }
+
+      if (!Array.isArray(data.items)) {
+        throw new Error("Invalid cart response");
       }
 
       set({ items: data.items });
@@ -49,17 +55,24 @@ export const useCartStore = create<CartStore>((set, get) => ({
 
   // Product add karna
   addToCart: (product) => {
-    const existingItem = get().items.find(
+    const currentItems = get().items;
+
+    const existingItem = currentItems.find(
       (item) => item._id === product._id
     );
 
+    // Maximum quantity 99
+    if (existingItem && existingItem.quantity >= MAX_CART_QUANTITY) {
+      return;
+    }
+
     const updatedItems = existingItem
-      ? get().items.map((item) =>
+      ? currentItems.map((item) =>
           item._id === product._id
             ? { ...item, quantity: item.quantity + 1 }
             : item
         )
-      : [...get().items, { ...product, quantity: 1 }];
+      : [...currentItems, { ...product, quantity: 1 }];
 
     set({ items: updatedItems });
     void get().saveCart(updatedItems);
@@ -78,7 +91,7 @@ export const useCartStore = create<CartStore>((set, get) => ({
   // Quantity increase
   increaseQuantity: (id) => {
     const updatedItems = get().items.map((item) =>
-      item._id === id
+      item._id === id && item.quantity < MAX_CART_QUANTITY
         ? { ...item, quantity: item.quantity + 1 }
         : item
     );

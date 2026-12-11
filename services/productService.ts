@@ -1,14 +1,38 @@
 
-import type { Product } from "@/types";
+import type { Product, ProductFormData } from "@/types";
+import { apiRequest } from "@/services/apiService";
 
 export async function getProducts(): Promise<Product[]> {
-  const response = await fetch("/api/products");
-
-  if (!response.ok) {
-    throw new Error("Failed to fetch products");
-  }
-
-  const data = await response.json();
+  const data = await apiRequest<{ products: Product[] }>("/api/products");
 
   return data.products;
+}
+
+export async function addProduct(data: ProductFormData): Promise<void> {
+  await apiRequest<unknown>("/api/products", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateProduct(
+  id: string,
+  data: ProductFormData
+): Promise<void> {
+  await apiRequest<unknown>(`/api/products/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  await apiRequest<unknown>(`/api/products/${id}`, {
+    method: "DELETE",
+  });
 }

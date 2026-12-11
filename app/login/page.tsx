@@ -1,15 +1,13 @@
-
 "use client";
-
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-
-import { LoginFormData } from "@/types";
+import { useMutation } from "@tanstack/react-query";
+import type { LoginFormData } from "@/types";
+import { loginUser } from "@/services/authService";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
-
 import {
   UI_STYLES,
   BUTTON_STYLES,
@@ -19,7 +17,6 @@ import {
 export default function LoginPage() {
   const router = useRouter();
   const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
@@ -27,40 +24,35 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm<LoginFormData>();
 
-  const onSubmit = async (formData: LoginFormData) => {
-    setMessage("");
-    setIsSubmitting(true);
+  // Login request
+  const loginMutation = useMutation({
+    mutationFn: loginUser,
 
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        setMessage(data.message || "Login failed");
-        return;
-      }
-
+    onSuccess: (user) => {
       setMessage("Login successful!");
 
-      if (data.user.role === "admin") {
+      if (user.role === "admin") {
         router.push("/admin");
       } else {
         router.push("/");
       }
 
       router.refresh();
-    } catch {
-      setMessage("Something went wrong. Please try again.");
-    } finally {
-      setIsSubmitting(false);
-    }
+    },
+
+    onError: (error) => {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    },
+  });
+
+  // Login form submit karna
+  const onSubmit = (formData: LoginFormData) => {
+    setMessage("");
+    loginMutation.mutate(formData);
   };
 
   return (
@@ -110,10 +102,10 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={loginMutation.isPending}
             className={`${BUTTON_STYLES.primary} ${FORM_STYLES.submitButton}`}
           >
-            {isSubmitting ? "Logging in..." : "Login"}
+            {loginMutation.isPending ? "Logging in..." : "Login"}
           </Button>
         </form>
 

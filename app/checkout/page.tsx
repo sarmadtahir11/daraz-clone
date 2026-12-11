@@ -5,11 +5,14 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useMutation } from "@tanstack/react-query";
+
 import { useCartStore } from "@/store/cartStore";
 import type { CheckoutFormData } from "@/types";
 import Button from "@/components/Button";
 import Input, { Textarea } from "@/components/Input";
 import { getCurrentUser } from "@/services/authService";
+
 import {
   UI_STYLES,
   BUTTON_STYLES,
@@ -30,7 +33,7 @@ export default function CheckoutPage() {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<CheckoutFormData>();
 
   useEffect(() => {
@@ -55,15 +58,8 @@ export default function CheckoutPage() {
     checkAuth();
   }, [router, loadCart]);
 
-  const totalPrice = items.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
-
-  const onSubmit = async (data: CheckoutFormData) => {
-    setMessage("");
-
-    try {
+  const orderMutation = useMutation({
+    mutationFn: async (data: CheckoutFormData) => {
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: {
@@ -81,17 +77,35 @@ export default function CheckoutPage() {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        setMessage(result.message || "Failed to place order");
-        return;
+        throw new Error(result.message || "Failed to place order");
       }
 
+      return result;
+    },
+
+    onSuccess: (result) => {
       clearCart();
       setOrderId(result.orderId);
       setMessage("Your order has been placed successfully!");
-    } catch (error) {
-      console.error("Order error:", error);
-      setMessage("Something went wrong. Please try again.");
-    }
+    },
+
+    onError: (error) => {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    },
+  });
+
+  const totalPrice = items.reduce(
+    (total, item) => total + item.price * item.quantity,
+    0
+  );
+
+  const onSubmit = (data: CheckoutFormData) => {
+    setMessage("");
+    orderMutation.mutate(data);
   };
 
   if (authLoading || isCartLoading) {
@@ -215,10 +229,10 @@ export default function CheckoutPage() {
 
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={orderMutation.isPending}
               className={BUTTON_STYLES.checkout}
             >
-              {isSubmitting ? "Placing Order..." : "Place Order"}
+              {orderMutation.isPending ? "Placing Order..." : "Place Order"}
             </Button>
 
             {message && (

@@ -1,12 +1,12 @@
+
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth";
-import { OrderRequest } from "@/types";
+import type { OrderRequest } from "@/types";
 
 export async function POST(request: Request) {
   try {
-    // Check logged-in user
     const user = await getAuthenticatedUser();
 
     if (!user) {
@@ -22,10 +22,10 @@ export async function POST(request: Request) {
 
     // Validate delivery information
     if (
-      !fullName?.trim() ||
-      !phone?.trim() ||
-      !address?.trim() ||
-      !city?.trim()
+      typeof fullName !== "string" || !fullName.trim() ||
+      typeof phone !== "string" || !phone.trim() ||
+      typeof address !== "string" || !address.trim() ||
+      typeof city !== "string" || !city.trim()
     ) {
       return NextResponse.json(
         { success: false, message: "All delivery fields are required" },
@@ -60,11 +60,23 @@ export async function POST(request: Request) {
       );
     }
 
+    // Prevent duplicate products
+    const uniqueIds = new Set(items.map((item) => item._id));
+
+    if (uniqueIds.size !== items.length) {
+      return NextResponse.json(
+        { success: false, message: "Duplicate cart products" },
+        { status: 400 }
+      );
+    }
+
     const client = await clientPromise;
     const db = client.db();
 
     // Get actual product prices from database
-    const productIds = items.map((item) => new ObjectId(item._id));
+    const productIds = items.map(
+      (item) => new ObjectId(item._id)
+    );
 
     const products = await db
       .collection("products")
@@ -103,7 +115,7 @@ export async function POST(request: Request) {
       };
     });
 
-    // Calculate total price using database prices
+    // Calculate total using database prices
     const totalPrice = orderItems.reduce(
       (total, item) => total + item.price * item.quantity,
       0
