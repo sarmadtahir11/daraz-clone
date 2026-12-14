@@ -118,23 +118,23 @@ export default function AdminPage() {
 
   
   // Admin logout
-  const handleLogout = async () => {
-    try {
-      setIsLoggingOut(true);
+const handleLogout = async () => {
+  try {
+    setIsLoggingOut(true);
 
-      await logoutUser();
+    await logoutUser();
 
-      router.replace("/login");
-    } catch (error) {
-      console.error("Logout error:", error);
+    window.location.href = "/login";
+  } catch (error) {
+    console.error("Logout error:", error);
 
-      setMessage(
-        error instanceof Error ? error.message : "Logout failed"
-      );
+    setMessage(
+      error instanceof Error ? error.message : "Logout failed"
+    );
 
-      setIsLoggingOut(false);
-    }
-  };
+    setIsLoggingOut(false);
+  }
+};
 
   const onSubmit = (data: ProductFormData) => {
     setMessage("");
