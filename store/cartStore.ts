@@ -3,28 +3,28 @@ import { create } from "zustand";
 import type { CartStore } from "@/types";
 
 const MAX_CART_QUANTITY = 99;
+const CART_STORAGE_KEY = "daraz-cart";
 
 export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
   isCartLoading: false,
 
-  // MongoDB se cart load karna
+  // Browser localStorage se cart load karna
   loadCart: async () => {
     set({ isCartLoading: true });
 
     try {
-      const response = await fetch("/api/cart");
-      const data = await response.json();
+      if (typeof window === "undefined") return;
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Could not load cart");
+      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
+
+      if (savedCart) {
+        const items = JSON.parse(savedCart);
+
+        if (Array.isArray(items)) {
+          set({ items });
+        }
       }
-
-      if (!Array.isArray(data.items)) {
-        throw new Error("Invalid cart response");
-      }
-
-      set({ items: data.items });
     } catch (error) {
       console.error("Load cart error:", error);
     } finally {
@@ -32,22 +32,12 @@ export const useCartStore = create<CartStore>((set, get) => ({
     }
   },
 
-  // MongoDB mein cart save karna
+  // localStorage mein cart save karna
   saveCart: async (items) => {
     try {
-      const response = await fetch("/api/cart", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ items }),
-      });
+      if (typeof window === "undefined") return;
 
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Could not save cart");
-      }
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     } catch (error) {
       console.error("Save cart error:", error);
     }
@@ -61,7 +51,6 @@ export const useCartStore = create<CartStore>((set, get) => ({
       (item) => item._id === product._id
     );
 
-    // Maximum quantity 99
     if (existingItem && existingItem.quantity >= MAX_CART_QUANTITY) {
       return;
     }

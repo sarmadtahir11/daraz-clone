@@ -121,21 +121,37 @@ export async function POST(request: Request) {
       0
     );
 
+    const customerDetails = {
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+      city: city.trim(),
+    };
+
     // Save order in MongoDB
     const result = await db.collection("orders").insertOne({
       userId: user.id,
-      customer: {
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        city: city.trim(),
-      },
+      customer: customerDetails,
       items: orderItems,
       totalPrice,
       paymentMethod: "Cash on Delivery",
       status: "Pending",
       createdAt: new Date(),
     });
+
+    // Save all delivery details in customer profile
+    await db.collection("users").updateOne(
+      { _id: new ObjectId(user.id) },
+      {
+        $set: {
+          name: customerDetails.fullName,
+          phone: customerDetails.phone,
+          address: customerDetails.address,
+          city: customerDetails.city,
+          updatedAt: new Date(),
+        },
+      }
+    );
 
     return NextResponse.json(
       {

@@ -1,55 +1,141 @@
 
-import { connection } from "next/server";
-import { ObjectId } from "mongodb";
-import clientPromise from "@/lib/mongodb";
-import { UI_STYLES } from "@/constants";
+"use client";
 
-export const instant = false;
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCartStore } from "@/store/cartStore";
+import { getCurrentUser } from "@/services/authService";
+import { UI_STYLES, BUTTON_STYLES } from "@/constants";
 
-type ProductDetailsProps = {
-  params: Promise<{
-    id: string;
-  }>;
+type Product = {
+  _id: string;
+  name: string;
+  price: number;
+  category?: string;
+  description?: string;
+  imageUrl?: string;
 };
 
-export default async function ProductDetails({
-  params,
-}: ProductDetailsProps) {
-  const { id } = await params;
+export default function ProductDetails() {
+  const router = useRouter();
+  const addToCart = useCartStore((state) => state.addToCart);
 
-  if (!ObjectId.isValid(id)) {
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const [cartQuantity, setCartQuantity] = useState(0);
+
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const id = window.location.pathname.split("/").pop();
+
+    const fetchProduct = async () => {
+      try {
+        const response = await fetch("/api/products");
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error("Failed to load product");
+        }
+
+        const foundProduct = data.products.find(
+          (item: Product) => String(item._id) === id
+        );
+
+        if (!foundProduct) {
+          setError("Product not found.");
+        } else {
+          setProduct(foundProduct);
+        }
+      } catch (error) {
+        console.error(error);
+        setError("Something went wrong.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProduct();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const increaseSelectedQuantity = () => {
+    setQuantity((current) => Math.min(current + 1, 99));
+  };
+
+  const decreaseSelectedQuantity = () => {
+    setQuantity((current) => Math.max(current - 1, 1));
+  };
+
+  const handleAddToCart = async () => {
+    if (!product) return;
+
+    try {
+      const user = await getCurrentUser();
+
+      if (!user) {
+        router.push("/login");
+        return;
+      }
+
+      for (let i = 0; i < quantity; i++) {
+        addToCart({
+          _id: product._id,
+          name: product.name,
+          price: Number(product.price),
+          imageUrl: product.imageUrl,
+        });
+      }
+
+      const updatedItem = useCartStore
+        .getState()
+        .items.find((item) => item._id === product._id);
+
+      setCartQuantity(updatedItem?.quantity ?? 0);
+      setAdded(true);
+
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+
+      timerRef.current = setTimeout(() => {
+        setAdded(false);
+      }, 2000);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const handleViewCart = () => {
+    router.push("/cart");
+  };
+
+  const totalPrice = product
+    ? Number(product.price) * quantity
+    : 0;
+
+  if (loading) {
     return (
       <div className={UI_STYLES.productDetailsError}>
-        Product not found.
+        Loading...
       </div>
     );
   }
 
-  let product;
-
-  try {
-    await connection();
-
-    const client = await clientPromise;
-    const db = client.db();
-
-    product = await db.collection("products").findOne({
-      _id: new ObjectId(id),
-    });
-  } catch (error) {
-    console.error("Product fetch error:", error);
-
+  if (error || !product) {
     return (
       <div className={UI_STYLES.productDetailsError}>
-        Could not load product.
-      </div>
-    );
-  }
-
-  if (!product) {
-    return (
-      <div className={UI_STYLES.productDetailsError}>
-        Product not found.
+        {error || "Product not found."}
       </div>
     );
   }
@@ -57,7 +143,15 @@ export default async function ProductDetails({
   return (
     <main className={UI_STYLES.productDetailsPage}>
       <div className={UI_STYLES.productDetailsContainer}>
-        {/* Product Image */}
+
+        {/* Back Button - Above Product Image and Details */}
+        <button
+          onClick={() => router.push("/")}
+          className="col-span-full mb-4 w-fit text-sm font-medium text-gray-600 hover:text-orange-600"
+        >
+          ← Back to Home
+        </button>
+
         <div className={UI_STYLES.productDetailsImage}>
           {product.imageUrl ? (
             <img
@@ -66,13 +160,12 @@ export default async function ProductDetails({
               className={UI_STYLES.productDetailsImageContent}
             />
           ) : (
-            <span className={UI_STYLES.productDetailsPlaceholder}>
-              🛍️
-            </span>
+            <div className={UI_STYLES.productDetailsPlaceholder}>
+              No Image
+            </div>
           )}
         </div>
 
-        {/* Product Information */}
         <div className={UI_STYLES.productDetailsInfo}>
           <h1 className={UI_STYLES.productDetailsTitle}>
             {product.name}
@@ -82,14 +175,76 @@ export default async function ProductDetails({
             Rs. {Number(product.price).toLocaleString("en-PK")}
           </p>
 
-          <p className={UI_STYLES.productDetailsCategory}>
-            Category: {product.category}
-          </p>
+          {product.category && (
+            <p className={UI_STYLES.productDetailsCategory}>
+              Category: {product.category}
+            </p>
+          )}
 
           <p className={UI_STYLES.productDetailsDescription}>
-            {product.description ||
-              "No product description available."}
+            {product.description}
           </p>
+
+          {/* Quantity Selector */}
+          <div className="mt-6 flex items-center gap-4">
+            <span className="font-medium text-gray-600">
+              Quantity
+            </span>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={decreaseSelectedQuantity}
+                disabled={quantity <= 1}
+                className="flex h-10 w-10 items-center justify-center bg-gray-100 text-xl text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                −
+              </button>
+
+              <span className="min-w-8 text-center font-medium">
+                {quantity}
+              </span>
+
+              <button
+                onClick={increaseSelectedQuantity}
+                disabled={quantity >= 99}
+                className="flex h-10 w-10 items-center justify-center bg-gray-100 text-xl text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Total Price */}
+          <div className="mt-5">
+            <p className="text-gray-600">Total Price:</p>
+
+            <p className="text-2xl font-bold text-orange-600">
+              Rs. {totalPrice.toLocaleString("en-PK")}
+            </p>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              onClick={handleAddToCart}
+              className={BUTTON_STYLES.addToCart}
+            >
+              Add to Cart
+            </button>
+
+            <button
+              onClick={handleViewCart}
+              className={BUTTON_STYLES.addToCart}
+            >
+              View Cart
+            </button>
+          </div>
+
+          {added && (
+            <p className="mt-3 font-medium text-green-600">
+              ✓ Added to Cart! Total Quantity: {cartQuantity}
+            </p>
+          )}
         </div>
       </div>
     </main>

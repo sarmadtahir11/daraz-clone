@@ -1,3 +1,4 @@
+
 import bcrypt from "bcryptjs";
 import * as jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
@@ -43,7 +44,7 @@ export async function comparePassword(
   return bcrypt.compare(password, hashedPassword);
 }
 
-// Access Token generate karna 
+// Access Token generate karna
 export function generateAccessToken(payload: AuthPayload) {
   return jwt.sign(
     { ...payload, tokenType: "access" },
@@ -52,7 +53,7 @@ export function generateAccessToken(payload: AuthPayload) {
   );
 }
 
-// Refresh Token generate karna 
+// Refresh Token generate karna
 export function generateRefreshToken(payload: AuthPayload) {
   return jwt.sign(
     { ...payload, tokenType: "refresh" },
@@ -134,6 +135,9 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     id: user._id.toString(),
     name: user.name,
     email: user.email,
+    phone: user.phone || "",
+    address: user.address || "",
+    city: user.city || "",
     role: user.role,
   };
 }

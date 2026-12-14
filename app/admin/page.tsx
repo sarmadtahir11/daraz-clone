@@ -1,16 +1,12 @@
+
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { useRouter } from "next/navigation";
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useState, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Product, ProductFormData } from "@/types";
 import Button from "@/components/Button";
 import Input, { Textarea } from "@/components/Input";
+import Form from "@/components/Form";
 import {
   getProducts,
   addProduct,
@@ -25,19 +21,13 @@ import {
 } from "@/constants";
 
 export default function AdminPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [message, setMessage] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ProductFormData>();
+  const resetForm = useRef<((data?: ProductFormData) => void) | null>(null);
 
   // Products fetch karna
   const {
@@ -70,8 +60,8 @@ export default function AdminPage() {
           : "Product added successfully!"
       );
 
-      reset();
       setEditingId(null);
+      resetForm.current?.();
 
       await queryClient.invalidateQueries({
         queryKey: ["products"],
@@ -97,7 +87,7 @@ export default function AdminPage() {
     onSuccess: async (id) => {
       if (editingId === id) {
         setEditingId(null);
-        reset();
+        resetForm.current?.();
       }
 
       setMessage("Product deleted successfully!");
@@ -116,26 +106,26 @@ export default function AdminPage() {
     },
   });
 
-  
   // Admin logout
-const handleLogout = async () => {
-  try {
-    setIsLoggingOut(true);
+  const handleLogout = async () => {
+    try {
+      setIsLoggingOut(true);
 
-    await logoutUser();
+      await logoutUser();
 
-    window.location.href = "/login";
-  } catch (error) {
-    console.error("Logout error:", error);
+      window.location.href = "/login";
+    } catch (error) {
+      console.error("Logout error:", error);
 
-    setMessage(
-      error instanceof Error ? error.message : "Logout failed"
-    );
+      setMessage(
+        error instanceof Error ? error.message : "Logout failed"
+      );
 
-    setIsLoggingOut(false);
-  }
-};
+      setIsLoggingOut(false);
+    }
+  };
 
+  // Product submit karna
   const onSubmit = (data: ProductFormData) => {
     setMessage("");
     productMutation.mutate(data);
@@ -145,7 +135,7 @@ const handleLogout = async () => {
   const editProduct = (product: Product) => {
     setEditingId(product._id);
 
-    reset({
+    resetForm.current?.({
       name: product.name,
       price: product.price,
       category: product.category,
@@ -164,7 +154,7 @@ const handleLogout = async () => {
   // Editing cancel karna
   const cancelEdit = () => {
     setEditingId(null);
-    reset();
+    resetForm.current?.();
     setMessage("");
   };
 
@@ -209,84 +199,91 @@ const handleLogout = async () => {
             {editingId ? "Edit Product" : "Add New Product"}
           </h2>
 
-          <form
-            onSubmit={handleSubmit(onSubmit)}
+          <Form<ProductFormData>
+            onSubmit={onSubmit}
             className={LAYOUT_STYLES.adminForm}
+            onFormReady={(reset) => {
+              resetForm.current = reset;
+            }}
           >
-            <Input
-              label="Product Name"
-              placeholder="Enter product name"
-              registration={register("name", {
-                required: "Product name is required",
-              })}
-              error={errors.name?.message}
-            />
+            {({ register, errors }) => (
+              <>
+                <Input
+                  label="Product Name"
+                  placeholder="Enter product name"
+                  registration={register("name", {
+                    required: "Product name is required",
+                  })}
+                  error={errors.name?.message}
+                />
 
-            <Input
-              label="Price"
-              type="number"
-              placeholder="Enter product price"
-              registration={register("price", {
-                required: "Price is required",
-                valueAsNumber: true,
-                min: {
-                  value: 1,
-                  message: "Price must be greater than 0",
-                },
-              })}
-              error={errors.price?.message}
-            />
+                <Input
+                  label="Price"
+                  type="number"
+                  placeholder="Enter product price"
+                  registration={register("price", {
+                    required: "Price is required",
+                    valueAsNumber: true,
+                    min: {
+                      value: 1,
+                      message: "Price must be greater than 0",
+                    },
+                  })}
+                  error={errors.price?.message}
+                />
 
-            <Input
-              label="Category"
-              placeholder="e.g. Electronics"
-              registration={register("category", {
-                required: "Category is required",
-              })}
-              error={errors.category?.message}
-            />
+                <Input
+                  label="Category"
+                  placeholder="e.g. Electronics"
+                  registration={register("category", {
+                    required: "Category is required",
+                  })}
+                  error={errors.category?.message}
+                />
 
-            <Textarea
-              label="Description"
-              placeholder="Enter product description"
-              registration={register("description", {
-                required: "Description is required",
-              })}
-              error={errors.description?.message}
-              rows={4}
-            />
+                <Textarea
+                  label="Description"
+                  placeholder="Enter product description"
+                  registration={register("description", {
+                    required: "Description is required",
+                  })}
+                  error={errors.description?.message}
+                  rows={4}
+                />
 
-            <Input
-              label="Image URL"
-              type="url"
-              placeholder="Paste product image URL"
-              registration={register("imageUrl")}
-            />
+                <Input
+                  label="Image URL"
+                  type="url"
+                  placeholder="Paste product image URL"
+                  registration={register("imageUrl")}
+                />
 
-            <div className={LAYOUT_STYLES.adminFormActions}>
-              <Button
-                type="submit"
-                disabled={productMutation.isPending}
-                className={BUTTON_STYLES.adminSubmit}
-              >
-                {productMutation.isPending
-                  ? "Please wait..."
-                  : editingId
-                    ? "Update Product"
-                    : "Add Product"}
-              </Button>
+                <div className={LAYOUT_STYLES.adminFormActions}>
+                  <Button
+                    type="submit"
+                    disabled={productMutation.isPending}
+                    className={BUTTON_STYLES.adminSubmit}
+                  >
+                    {productMutation.isPending
+                      ? "Please wait..."
+                      : editingId
+                        ? "Update Product"
+                        : "Add Product"}
+                  </Button>
 
-              {editingId && (
-                <Button
-                  type="button"
-                  onClick={cancelEdit}
-                  className={BUTTON_STYLES.adminCancel}
-                >
-                  Cancel
-                </Button>
-              )}
-            </div>
-          </form>
+                  {editingId && (
+                    <Button
+                      type="button"
+                      onClick={cancelEdit}
+                      className={BUTTON_STYLES.adminCancel}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </Form>
         </div>
 
         {message && (

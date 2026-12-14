@@ -49,6 +49,9 @@ export async function GET(request: NextRequest) {
         id: user._id.toString(),
         name: user.name,
         email: user.email,
+        phone: user.phone || "",
+        address: user.address || "",
+        city: user.city || "",
         role: user.role,
       },
     });

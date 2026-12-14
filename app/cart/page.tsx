@@ -71,17 +71,22 @@ export default function CartPage() {
 
   return (
     <div className={UI_STYLES.page}>
-      <header className={LAYOUT_STYLES.cartHeader}>
-        <div className={LAYOUT_STYLES.cartHeaderInner}>
-          <h1 className={LAYOUT_STYLES.logo}>My Cart</h1>
+      <main className={LAYOUT_STYLES.cartMain}>
 
-          <Link href="/" className={LAYOUT_STYLES.navLink}>
-            Continue Shopping
+        {/* Cart Heading and Back Button */}
+        <div className="mb-6 flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-gray-800">
+            My Cart
+          </h1>
+
+          <Link
+            href="/"
+            className="text-sm font-medium text-gray-600 hover:text-orange-600"
+          >
+            ← Back to Products
           </Link>
         </div>
-      </header>
 
-      <main className={LAYOUT_STYLES.cartMain}>
         {items.length === 0 ? (
           <div className={UI_STYLES.cartEmpty}>
             <h2 className={UI_STYLES.heading}>Your cart is empty</h2>

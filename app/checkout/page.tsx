@@ -1,16 +1,18 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 
 import { useCartStore } from "@/store/cartStore";
 import type { CheckoutFormData } from "@/types";
+
 import Button from "@/components/Button";
 import Input, { Textarea } from "@/components/Input";
+import Form from "@/components/Form";
+
 import { getCurrentUser } from "@/services/authService";
 
 import {
@@ -27,14 +29,15 @@ export default function CheckoutPage() {
   const clearCart = useCartStore((state) => state.clearCart);
 
   const [authLoading, setAuthLoading] = useState(true);
+  const [customerDetails, setCustomerDetails] = useState({
+    fullName: "",
+    phone: "",
+    address: "",
+    city: "",
+  });
+
   const [message, setMessage] = useState("");
   const [orderId, setOrderId] = useState("");
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<CheckoutFormData>();
 
   useEffect(() => {
     async function checkAuth() {
@@ -45,6 +48,13 @@ export default function CheckoutPage() {
           router.replace("/login");
           return;
         }
+
+        setCustomerDetails({
+          fullName: user.name || "",
+          phone: user.phone || "",
+          address: user.address || "",
+          city: user.city || "",
+        });
 
         await loadCart();
       } catch (error) {
@@ -57,6 +67,13 @@ export default function CheckoutPage() {
 
     checkAuth();
   }, [router, loadCart]);
+
+  const handleFormReady = useCallback(
+    (reset: (data?: CheckoutFormData) => void) => {
+      reset(customerDetails);
+    },
+    [customerDetails]
+  );
 
   const orderMutation = useMutation({
     mutationFn: async (data: CheckoutFormData) => {
@@ -166,81 +183,88 @@ export default function CheckoutPage() {
         </h1>
 
         <div className={UI_STYLES.checkoutGrid}>
-          <form
-            onSubmit={handleSubmit(onSubmit)}
+          <Form<CheckoutFormData>
+            onSubmit={onSubmit}
+            onFormReady={handleFormReady}
             className={UI_STYLES.checkoutForm}
           >
-            <h2 className={UI_STYLES.checkoutSectionTitle}>
-              Delivery Information
-            </h2>
+            {({ register, errors }) => (
+              <>
+                <h2 className={UI_STYLES.checkoutSectionTitle}>
+                  Delivery Information
+                </h2>
 
-            <div className={UI_STYLES.checkoutField}>
-              <Input
-                label="Full Name"
-                placeholder="Enter your full name"
-                registration={register("fullName", {
-                  required: "Full name is required",
-                })}
-                error={errors.fullName?.message}
-              />
-            </div>
+                <div className={UI_STYLES.checkoutField}>
+                  <Input
+                    label="Full Name"
+                    placeholder="Enter your full name"
+                    registration={register("fullName", {
+                      required: "Full name is required",
+                    })}
+                    error={errors.fullName?.message}
+                  />
+                </div>
 
-            <div className={UI_STYLES.checkoutField}>
-              <Input
-                label="Phone Number"
-                type="tel"
-                placeholder="03XXXXXXXXX"
-                registration={register("phone", {
-                  required: "Phone number is required",
-                  pattern: {
-                    value: /^03\d{9}$/,
-                    message: "Enter a valid number, e.g. 03XXXXXXXXX",
-                  },
-                })}
-                error={errors.phone?.message}
-              />
-            </div>
+                <div className={UI_STYLES.checkoutField}>
+                  <Input
+                    label="Phone Number"
+                    type="tel"
+                    placeholder="03XXXXXXXXX"
+                    registration={register("phone", {
+                      required: "Phone number is required",
+                      pattern: {
+                        value: /^03\d{9}$/,
+                        message: "Enter a valid number, e.g. 03XXXXXXXXX",
+                      },
+                    })}
+                    error={errors.phone?.message}
+                  />
+                </div>
 
-            <div className={UI_STYLES.checkoutField}>
-              <Textarea
-                label="Complete Address"
-                placeholder="Enter your complete address"
-                registration={register("address", {
-                  required: "Address is required",
-                })}
-                error={errors.address?.message}
-                rows={3}
-                className={UI_STYLES.checkoutTextarea}
-                labelClassName={UI_STYLES.checkoutTextareaLabel}
-                errorClassName={UI_STYLES.checkoutError}
-              />
-            </div>
+                <div className={UI_STYLES.checkoutField}>
+                  <Textarea
+                    label="Complete Address"
+                    placeholder="Enter your complete address"
+                    registration={register("address", {
+                      required: "Address is required",
+                    })}
+                    error={errors.address?.message}
+                    rows={3}
+                    className={UI_STYLES.checkoutTextarea}
+                    labelClassName={UI_STYLES.checkoutTextareaLabel}
+                    errorClassName={UI_STYLES.checkoutError}
+                  />
+                </div>
 
-            <div className={UI_STYLES.checkoutLastField}>
-              <Input
-                label="City"
-                placeholder="Enter your city"
-                registration={register("city", {
-                  required: "City is required",
-                })}
-                error={errors.city?.message}
-              />
-            </div>
+                <div className={UI_STYLES.checkoutLastField}>
+                  <Input
+                    label="City"
+                    placeholder="Enter your city"
+                    registration={register("city", {
+                      required: "City is required",
+                    })}
+                    error={errors.city?.message}
+                  />
+                </div>
 
-            <Button
-              type="submit"
-              disabled={orderMutation.isPending}
-              className={BUTTON_STYLES.checkout}
-            >
-              {orderMutation.isPending ? "Placing Order..." : "Place Order"}
-            </Button>
+                <Button
+                  type="submit"
+                  disabled={orderMutation.isPending}
+                  className={BUTTON_STYLES.checkout}
+                >
+                  {orderMutation.isPending
+                    ? "Placing Order..."
+                    : "Place Order"}
+                </Button>
 
-            {message && (
-              <p className={UI_STYLES.checkoutMessage}>
-                {message}
-              </p>
+                {message && (
+                  <p className={UI_STYLES.checkoutMessage}>
+                    {message}
+                  </p>
+                )}
+              </>
             )}
-          </form>
+          </Form>
 
           <div className={UI_STYLES.cartSummary}>
             <h2 className={UI_STYLES.checkoutSectionTitle}>

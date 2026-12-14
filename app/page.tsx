@@ -5,10 +5,9 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useCartStore } from "@/store/cartStore";
-import type { User } from "@/types";
 import Button from "@/components/Button";
-import { getProducts } from "@/services/productService";
 import { getCurrentUser } from "@/services/authService";
+import { getProducts } from "@/services/productService";
 
 import {
   UI_STYLES,
@@ -19,9 +18,20 @@ import {
 export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [addedProductId, setAddedProductId] = useState<string | null>(null);
 
-  const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const addToCart = useCartStore((state) => state.addToCart);
+
+  // Success message ko 2 seconds baad hide karna
+  useEffect(() => {
+    if (!addedProductId) return;
+
+    const timer = setTimeout(() => {
+      setAddedProductId(null);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [addedProductId]);
 
   const {
     data: products = [],
@@ -32,55 +42,28 @@ export default function Home() {
     queryFn: getProducts,
   });
 
-  const addToCart = useCartStore((state) => state.addToCart);
-  const loadCart = useCartStore((state) => state.loadCart);
-  const cartItems = useCartStore((state) => state.items);
-
-  const cartCount = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
-
-  // Logged-in user check aur cart load karna
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const currentUser = await getCurrentUser();
-
-        if (currentUser) {
-          setUser(currentUser);
-          await loadCart();
-        } else {
-          setUser(null);
-          useCartStore.setState({ items: [] });
-        }
-      } catch (error) {
-        console.error("User fetch error:", error);
-        setUser(null);
-        useCartStore.setState({ items: [] });
-      } finally {
-        setAuthLoading(false);
-      }
-    };
-
-    fetchUser();
-  }, [loadCart]);
-
-  // Logout function
-  const handleLogout = async () => {
+  // Add to Cart function
+  const handleAddToCart = async (
+    product: (typeof products)[number]
+  ) => {
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
+      const user = await getCurrentUser();
+
+      if (!user) {
+        window.location.href = "/login";
+        return;
+      }
+
+      addToCart({
+        _id: product._id,
+        name: product.name,
+        price: product.price,
+        imageUrl: product.imageUrl,
       });
 
-      const data = await response.json();
-
-      if (response.ok && data.success) {
-        setUser(null);
-        useCartStore.setState({ items: [] });
-      }
+      setAddedProductId(product._id);
     } catch (error) {
-      console.error("Logout error:", error);
+      console.error("Add to cart error:", error);
     }
   };
 
@@ -99,60 +82,6 @@ export default function Home() {
 
   return (
     <div className={UI_STYLES.page}>
-      {/* Header */}
-      <header className={LAYOUT_STYLES.header}>
-        <div className={LAYOUT_STYLES.headerInner}>
-          <h1 className={LAYOUT_STYLES.logo}>Daraz</h1>
-
-          <input
-            type="text"
-            placeholder="Search products..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={LAYOUT_STYLES.search}
-          />
-
-          <div className={LAYOUT_STYLES.navLinks}>
-            {!authLoading &&
-              (user ? (
-                <>
-                  <span>Hi, {user.name}</span>
-
-                  <Button
-                    onClick={handleLogout}
-                    className={LAYOUT_STYLES.navLink}
-                  >
-                    Logout
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className={LAYOUT_STYLES.navLink}
-                  >
-                    Login
-                  </Link>
-
-                  <Link
-                    href="/signup"
-                    className={LAYOUT_STYLES.navLink}
-                  >
-                    Sign Up
-                  </Link>
-                </>
-              ))}
-
-            <Link
-              href="/cart"
-              className={LAYOUT_STYLES.navLink}
-            >
-              🛒 Cart ({cartCount})
-            </Link>
-          </div>
-        </div>
-      </header>
-
       <main className={LAYOUT_STYLES.main}>
         {/* Hero Section */}
         <section className={LAYOUT_STYLES.hero}>
@@ -258,23 +187,17 @@ export default function Home() {
                       </Link>
 
                       <Button
-                        onClick={() => {
-                          if (!user) {
-                            window.location.href = "/login";
-                            return;
-                          }
-
-                          addToCart({
-                            _id: product._id,
-                            name: product.name,
-                            price: product.price,
-                            imageUrl: product.imageUrl,
-                          });
-                        }}
+                        onClick={() => handleAddToCart(product)}
                         className={BUTTON_STYLES.addToCart}
                       >
                         Add to Cart
                       </Button>
+
+                      {addedProductId === product._id && (
+                        <p className="text-green-600 text-sm mt-2">
+                          ✓ Added to cart successfully!
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))
