@@ -116,6 +116,7 @@ export default function AdminPage() {
     },
   });
 
+  
   // Admin logout
   const handleLogout = async () => {
     try {
@@ -124,7 +125,6 @@ export default function AdminPage() {
       await logoutUser();
 
       router.replace("/login");
-      router.refresh();
     } catch (error) {
       console.error("Logout error:", error);
 

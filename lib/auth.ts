@@ -43,7 +43,7 @@ export async function comparePassword(
   return bcrypt.compare(password, hashedPassword);
 }
 
-// Access Token generate karna (15 minutes)
+// Access Token generate karna 
 export function generateAccessToken(payload: AuthPayload) {
   return jwt.sign(
     { ...payload, tokenType: "access" },
@@ -52,7 +52,7 @@ export function generateAccessToken(payload: AuthPayload) {
   );
 }
 
-// Refresh Token generate karna (7 days)
+// Refresh Token generate karna 
 export function generateRefreshToken(payload: AuthPayload) {
   return jwt.sign(
     { ...payload, tokenType: "refresh" },
