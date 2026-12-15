@@ -5,6 +5,66 @@ import clientPromise from "@/lib/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth";
 import type { OrderRequest } from "@/types";
 
+// Fetch all orders for admin dashboard
+export async function GET() {
+  try {
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Please login first" },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "admin") {
+      return NextResponse.json(
+        { success: false, message: "Admin access required" },
+        { status: 403 }
+      );
+    }
+
+    const client = await clientPromise;
+    const db = client.db();
+
+    const orders = await db
+      .collection("orders")
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    const formattedOrders = orders.map((order) => ({
+      ...order,
+      _id: order._id.toString(),
+      userId: order.userId,
+      items: order.items.map((item: {
+        productId: ObjectId;
+        name: string;
+        price: number;
+        quantity: number;
+        imageUrl: string;
+      }) => ({
+        ...item,
+        productId: item.productId.toString(),
+      })),
+      createdAt: new Date(order.createdAt).toISOString(),
+    }));
+
+    return NextResponse.json({
+      success: true,
+      orders: formattedOrders,
+    });
+  } catch (error) {
+    console.error("Fetch orders error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Could not fetch orders" },
+      { status: 500 }
+    );
+  }
+}
+
+// Place customer order
 export async function POST(request: Request) {
   try {
     const user = await getAuthenticatedUser();
@@ -20,7 +80,6 @@ export async function POST(request: Request) {
 
     const { fullName, phone, address, city, items } = body;
 
-    // Validate delivery information
     if (
       typeof fullName !== "string" || !fullName.trim() ||
       typeof phone !== "string" || !phone.trim() ||
@@ -40,7 +99,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate cart items
     if (
       !Array.isArray(items) ||
       items.length === 0 ||
@@ -60,7 +118,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Prevent duplicate products
     const uniqueIds = new Set(items.map((item) => item._id));
 
     if (uniqueIds.size !== items.length) {
@@ -73,7 +130,6 @@ export async function POST(request: Request) {
     const client = await clientPromise;
     const db = client.db();
 
-    // Get actual product prices from database
     const productIds = items.map(
       (item) => new ObjectId(item._id)
     );
@@ -90,7 +146,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Prepare order products
     const orderItems = items.map((item) => {
       const product = products.find(
         (product) => product._id.toString() === item._id
@@ -115,7 +170,6 @@ export async function POST(request: Request) {
       };
     });
 
-    // Calculate total using database prices
     const totalPrice = orderItems.reduce(
       (total, item) => total + item.price * item.quantity,
       0
@@ -128,7 +182,6 @@ export async function POST(request: Request) {
       city: city.trim(),
     };
 
-    // Save order in MongoDB
     const result = await db.collection("orders").insertOne({
       userId: user.id,
       customer: customerDetails,
@@ -139,7 +192,6 @@ export async function POST(request: Request) {
       createdAt: new Date(),
     });
 
-    // Save all delivery details in customer profile
     await db.collection("users").updateOne(
       { _id: new ObjectId(user.id) },
       {
@@ -166,6 +218,90 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       { success: false, message: "Failed to place order" },
+      { status: 500 }
+    );
+  }
+}
+
+// Update order status (Admin only)
+export async function PATCH(request: Request) {
+  try {
+    const user = await getAuthenticatedUser();
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Please login first" },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== "admin") {
+      return NextResponse.json(
+        { success: false, message: "Admin access required" },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id || !ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid order ID" },
+        { status: 400 }
+      );
+    }
+
+    const body = await request.json();
+    const { status } = body;
+
+    const allowedStatuses = [
+      "Pending",
+      "Processing",
+      "Shipped",
+      "Delivered",
+      "Cancelled",
+    ];
+
+    if (
+      typeof status !== "string" ||
+      !allowedStatuses.includes(status)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Invalid order status" },
+        { status: 400 }
+      );
+    }
+
+    const client = await clientPromise;
+    const db = client.db();
+
+    const result = await db.collection("orders").updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.matchedCount === 0) {
+      return NextResponse.json(
+        { success: false, message: "Order not found" },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Order status updated successfully",
+    });
+  } catch (error) {
+    console.error("Update order status error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Could not update order status" },
       { status: 500 }
     );
   }
