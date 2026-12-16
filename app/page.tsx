@@ -142,7 +142,7 @@ export default function Home() {
         {/* Products */}
         <section className={UI_STYLES.section}>
           <h2 className={UI_STYLES.heading}>
-            Featured Products
+            All Products
           </h2>
 
           {loading ? (
