@@ -125,12 +125,7 @@ export default function Home() {
             ))}
           </div>
 
-          <Button
-            onClick={() => setSelectedCategory("All")}
-            className={`${BUTTON_STYLES.link} ${LAYOUT_STYLES.showAllButton}`}
-          >
-            Show All Products
-          </Button>
+          
         </section>
 
         {/* Search Bar */}
