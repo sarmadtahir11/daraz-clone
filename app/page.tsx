@@ -133,6 +133,17 @@ export default function Home() {
           </Button>
         </section>
 
+        {/* Search Bar */}
+        <div className="w-full px-4 py-6">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search products..."
+            className="block w-full max-w-xl mx-auto border-2 border-gray-400 rounded-lg px-4 py-3 bg-white text-black"
+          />
+        </div>
+
         {/* Products */}
         <section className={UI_STYLES.section}>
           <h2 className={UI_STYLES.heading}>
